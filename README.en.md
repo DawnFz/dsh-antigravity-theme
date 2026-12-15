@@ -1,0 +1,172 @@
+# Antigravity Theme (`dsh-antigravity-theme`)
+
+> Language: [简体中文](./README.md) · [English](./README.en.md)
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-expanded.png" alt="Antigravity theme expanded sidebar and bottom-docked four-sided composer" width="100%" />
+      <br />
+      <sub><b>Expanded Sidebar</b> · 250px Minimal Chrome + Nested Composer + Vendor Marks</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-light-collapsed.png" alt="Antigravity theme collapsed sidebar and top titlebar header layout" width="100%" />
+      <br />
+      <sub><b>Collapsed Sidebar</b> · Fixed Top-Left Arch Mark + Framed Workspace Canvas</sub>
+    </td>
+  </tr>
+</table>
+
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.6`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+
+Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
+
+---
+
+## Highlights
+
+- **Minimal Light/Dark Shell & Framed Rounded Canvas**: Neutral `#FAFAFA` (light) / `#131313` (dark) outer window chrome and sidebar framing `#FFFFFF` / `#1B1B1D` rounded conversation and right preview cards, paired with light/dark/system-aware host pre-paint styles to prevent startup white flashes.
+- **Top Titlebar Session Header & Hover-Reveal View Tabs**: Lifts the session title, inline view tabs (Conversation / Trajectory / Context / Team), and trailing actions into the 40px top shell bar. View tabs stay hidden at rest and fade in smoothly on hover, focus, open overflow menu, or non-default views with a dedicated downward chevron switcher; seats the charcoal `#3F3F46` (dark `#D4D4D8`) arched `A` mark at top-left on Windows and optionally hides the Windows `Application / Edit` caption menu bar.
+- **250px Sidebar Min Width & Collapse Memory**: Lowers DSH's default and minimum sidebar drag floor from `280 / 264px` to `250px` (`250–420px` range) without touching core files, restores the last expanded width across collapse/expand and reloads, and calibrates outward drag pointer offsets from `250–263px`.
+- **Antigravity Composer, Compact Attachment Strip & 34 Official Vendor Icons**:
+  - Centers the pearl-silver arched `A` mark on empty welcome sessions with a bottom-docked concentric four-sided grey tray around the `18px`-radius composer card.
+  - Places **Model selection on the left** (with left-aligned popup menu) and **Permission mode on the right**, rendering 34 official vendor SVG marks (DeepSeek, OpenAI/GPT/Codex, Claude, Gemini/Gemma, Qwen, GLM, Kimi, MiniMax, Grok, Meta/Llama, Doubao/Seed, Mistral, StepFun, Cohere, Baidu/Ernie, Tencent/Hunyuan, Microsoft/Phi, NVIDIA/Nemotron, Perplexity, Xiaomi MiMo, and more) via the official `conversation.input.model.label` slot.
+  - Styles composer image previews as compact `36×36px` rounded thumbnails with a floating circular remove pill and an inset `1px` hairline divider above the draft editor.
+  - Monochrome high-contrast send button with a compact soft-curved upward arrow and clear light-gray disabled tint; switches to a soft gray circle with a crisp pixel-snapped `10×10px` coral-red stop square during active runs.
+- **Floating Arch Running Motion, Offline Fonts & Antigravity Markdown**:
+  - Replaces the default running whale animation with a levitating arched `A` and neutral graphite/silver shimmer (honoring `prefers-reduced-motion`).
+  - Bundles self-hosted SIL OFL 1.1 **Inter Variable** and **JetBrains Mono Variable** (regular & italic) served locally over an anonymous DSH `WebResourceRoute`, overriding only default font stacks while respecting custom choices in Settings → Fonts.
+  - Refines chat headings, soft inline-code pills, callout blockquotes, tables, and sticky-safe code blocks; renders user messages as floating elevated cards and styles the turn navigator as minimalist circular dots.
+- **12 Synchronized Live Toggles & Ecosystem Compatibility**: Every visual and layout refinement can be toggled live on **Plugins → Antigravity theme** or **Settings → General → Antigravity theme** with one-click reset, working seamlessly alongside `dsh-antigravity-preset` (Steps cards, Orchestrator dock, and Swarm panel).
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Host["DSH Host Plane (index.js)"]
+    Prepaint["webserver/index-inject<br/>Light / Dark / System Boot CSS"]
+    Fonts["WebResourceRoute (anonymous)<br/>/dsh-antigravity-theme/fonts/*"]
+  end
+
+  subgraph Client["DSH Web Client (client.js)"]
+    Tokens["ctx.theme.overrideTokens<br/>Full Light/Dark --dsw-* Tokens"]
+    Skin["Scoped CSS + @font-face<br/>Shell / Header / Composer / Markdown / Motion"]
+    Sprite["IconSpriteController<br/>Reversible Sidebar & Toolbar Glyphs"]
+    Slots["Official UI Slots<br/>Brand Marks / Model Icons / Dual Settings"]
+    Sidebar["SidebarWidthPolicy<br/>250px Floor / Collapse Memory / Sync Tracks"]
+  end
+
+  Host -->|Pre-paint & Offline Fonts| Skin
+  Slots -->|Live Toggle Sync| Skin
+  Slots -->|Live Toggle Sync| Sprite
+  Slots -->|Live Toggle Sync| Sidebar
+  Tokens --> Client
+```
+
+---
+
+## Live Customization Toggles (`12` Total)
+
+All 12 toggles default to `true` and stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**:
+
+| Toggle | Description |
+| --- | --- |
+| Antigravity mark, welcome canvas & running motion | Show the arched `A` mark, hide the welcome backdrop, and replace the running indicator with a floating arch shimmer |
+| Floating workspace canvas frame | Frame conversation and right preview panes as rounded cards inside the `#FAFAFA` / `#131313` shell |
+| Top titlebar session header | Lift the session title, hover-reveal view tabs, and trailing actions into the 40px top shell bar |
+| Hide Windows App / Edit menu | Hide the top-left Application and Edit caption menu buttons on Windows desktop |
+| 250px sidebar min width & collapse memory | Lower default and minimum sidebar width to `250px` and restore last expanded width after collapse or reload |
+| Antigravity composer layout | Left model picker, right permission picker, compact `36×36px` image strip with divider, and welcome four-sided tray |
+| Model vendor icons | Render 34 official vendor SVG marks by model ID in the composer trigger and model menu |
+| Antigravity sidebar & toolbar icons | Reversibly swap sidebar and toolbar glyphs (+, plugins grid, folders, view chevron, sidebar toggle, settings) |
+| Antigravity offline fonts (Inter & JetBrains Mono) | Apply bundled SIL OFL Inter & JetBrains Mono as default UI/code fonts without overriding Settings → Fonts |
+| Antigravity Markdown typography | Refine chat headings, inline-code pills, blockquotes, tables, and code block borders |
+| Circular dot turn navigator | Style the left turn rail as minimalist dots |
+| Antigravity send & red stop controls | Monochrome send button with compact rounded arrow, clear disabled tint, and coral-red stop square while running |
+
+---
+
+## 250px Sidebar Width & Collapse Memory
+
+DSH's built-in layout module clamps the sidebar to `264–420px` with a `280px` default and resets to `280px` after collapse. This theme enhances it non-invasively at runtime:
+
+- **No hard `layout` dependency**: Attaches dynamically through `ctx.slots.entries('root')` and `ctx.slots.subscribe('root', ...)`.
+- **One-time migration**: Converts missing, `0`, `264`, or `280` initial values to `250px` while preserving wider user-configured widths.
+- **Synchronous track sync & scoped handle offset**: Publishes `--ag-sidebar-tight-width` and `--ag-sidebar-tight-tracks` synchronously on store updates (including active rightbar geometry, with zero `MutationObserver` lag) and scopes drag offset compensation strictly to `[data-side='sidebar']`.
+- **Full teardown**: Disabling the toggle or unloading the plugin restores original `setSidebar` / `toggleSidebar` action references and clears all custom attributes and CSS variables.
+
+---
+
+## Installation
+
+### Option 1: Install via npm / Plugin Market (Recommended)
+
+```powershell
+dsh plugin add dsh-antigravity-theme
+```
+
+Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
+
+> [!TIP]
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.6`.
+
+### Option 2: Install from Source Directory
+
+1. Clone this repository or extract a release archive to a local folder containing `package.json`:
+   ```powershell
+   git clone https://github.com/DawnFz/dsh-antigravity-theme.git
+   ```
+2. In DSH Desktop, open **Plugins** → **Add plugin** and select the directory.
+3. Enable **Antigravity theme** and restart DSH Desktop so the host font resource route activates cleanly.
+
+---
+
+## Repository Structure
+
+```text
+dsh-antigravity-theme/
+├── package.json                  # DSH bundle/client manifest, exports, and npm metadata
+├── cordis.patch.yml              # Cordis plugin mount patch
+├── index.js                      # Host entry: light/dark/system pre-paint & anonymous font route
+├── client.js                     # Web client: tokens, CSS skin, 34 vendor icons, sidebar policy & settings
+├── icon.svg                      # 36×36 transparent SVG plugin icon
+├── locale/                       # Localized Plugin Manager metadata (`en.json`, `zh.json`)
+├── fonts/                        # Self-hosted SIL OFL fonts (`InterVariable` / `JetBrainsMonoVariable` / `OFL.txt`)
+├── docs/                         # Dual-mode vector detail preview (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
+├── assets/                       # Storefront preview screenshots (GitHub repo only)
+├── screenshots.json              # Storefront screenshot manifest (GitHub repo only)
+├── test/                         # Automated contract & regression tests (GitHub repo only, 10 tests)
+│   ├── theme-contract.test.mjs   # Manifest, icon, font route, tokens, CSS & cleanup checks (4 tests)
+│   └── sidebar-width.test.mjs    # 250px migration, clamping, memory, drag offset & teardown checks (6 tests)
+└── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
+```
+
+---
+
+## Testing
+
+Zero build step and zero runtime dependencies — run all **10 automated contract and regression tests** directly with Node.js:
+
+```powershell
+# 1. JS syntax & JSON validation
+node --check index.js
+node --check client.js
+node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
+
+# 2. Run all 10 unit tests
+npm test
+```
+
+---
+
+## Third-Party Notices
+
+Bundled offline variable fonts (Inter, JetBrains Mono — SIL OFL 1.1) and inline model vendor marks (derived from `@lobehub/icons` — MIT) retain their original licenses and trademark ownership. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).

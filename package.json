@@ -1,7 +1,7 @@
 {
   "name": "dsh-antigravity-theme",
-  "version": "1.0.0",
-  "description": "Google Antigravity inspired UI theme for DeepSeek Harness: crisp #FAFAFA / #131313 shell, framed canvas, nested double-bezel composer, monochrome ink send button, floating user bubbles, dot turn rail, and Antigravity brand marks in light and dark modes.",
+  "version": "1.0.6",
+  "description": "Google Antigravity inspired light/dark UI theme for DeepSeek Harness: #FAFAFA/#131313 shell, framed canvas, top titlebar header, 250px sidebar width memory, nested composer with 34 model vendor icons, coral-red stop control, offline Inter/JetBrains Mono fonts, and Antigravity Markdown styling.",
   "icon": "./icon.svg",
   "keywords": [
     "dsh",
@@ -12,9 +12,17 @@
     "theme"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DawnFz/dsh-antigravity-theme.git"
+  },
+  "homepage": "https://github.com/DawnFz/dsh-antigravity-theme#readme",
+  "bugs": {
+    "url": "https://github.com/DawnFz/dsh-antigravity-theme/issues"
+  },
   "type": "module",
   "scripts": {
-    "test": "node --test test/theme-contract.test.mjs"
+    "test": "node --test test/theme-contract.test.mjs test/sidebar-width.test.mjs"
   },
   "engines": {
     "dsh": "^0.3.0-rc.1"
@@ -23,6 +31,7 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
+    "./fonts/*": "./fonts/*",
     "./icon": "./icon.svg",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
@@ -32,11 +41,17 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "fonts",
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "README.en.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dsh": {
     "manifestVersion": 1,
     "bundle": {
@@ -51,9 +66,11 @@
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection",
         "@deepseek-ai/dsh-client-ui-chat",
         "@deepseek-ai/dsh-client-ui-brand-official",
         "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-locale"
       ]
     }

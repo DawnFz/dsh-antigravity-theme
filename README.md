@@ -1,38 +1,172 @@
-# dsh-antigravity-theme
+# Antigravity 主题 (`dsh-antigravity-theme`)
 
-Google Antigravity inspired UI theme plugin for **DeepSeek Harness (DSH)** (`^0.3.0-rc.1`), crafted to align with Antigravity's desktop aesthetic across both **Light** and **Dark** modes.
+> 语言切换：[简体中文](./README.md) · [English](./README.en.md)
 
-## Visual Highlights
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-expanded.png" alt="Antigravity 主题侧栏展开态与底部四边嵌套输入框" width="100%" />
+      <br />
+      <sub><b>侧栏展开态</b> · 250px 极简侧栏 + 四边嵌套输入框 + 厂商图标</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-light-collapsed.png" alt="Antigravity 主题侧栏折叠态与顶部标题栏布局" width="100%" />
+      <br />
+      <sub><b>侧栏折叠态</b> · 顶栏 A 标志固定对齐 + 纯净悬浮工作区画布</sub>
+    </td>
+  </tr>
+</table>
 
-- **Antigravity Shell & Framed Workspace Canvas**: Neutral `#FAFAFA` (light) / `#131313` (dark) outer window shell and sidebar framing crisp rounded `#FFFFFF` / `#1B1B1D` conversation and right-side preview cards.
-- **Left Sidebar**: Left-aligned soft neutral **New Session** button (`#EAEAEA` / `#232327`), compact `30px` project & session rows, distinct neutral active-session highlight pill (`#E4E4E8` / `#2C2C32`), muted section labels, and clean bottom Settings row.
-- **Signature Double-Bezel Composer**: Two-tier nested top tray in the empty welcome state, refined outer cushion halo + hairline focus ring in active chat, borderless ghost `+` button, subtle permission/model triggers, and high-contrast monochrome ink send button (`#141416` light / `#F2F2F5` dark).
-- **Clean Welcome Home & Brand Marks**: Sculpted pearl-silver arched Antigravity `A` mark centered above the hero title, crisp sidebar `A` mark, and clean pass-through slot shadowing that hides the default whale canvas without DOM hacks.
-- **Floating User Bubbles & Dot Turn Rail**: Elevated pure-white user message cards (`#FFFFFF` / `#25252A`) with crisp hairline shadows, plus circular dot indicators along the left turn navigator rail.
-- **Live Controls in Settings**: Toggle individual features (brand mark & clean home, framed canvas, dot turn rail, monochrome send button) at **Settings → General → Antigravity theme** with immediate effect and full cleanup on plugin disable.
-- **Seamless Compatibility**: Works natively alongside `dsh-antigravity-preset` (Orchestrator dock, Swarm panel, and Steps pill/list).
+为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.0.6`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
 
-## Installation (Local Directory)
+本插件以零外部运行时依赖、纯 ESM 方式接入 DSH 的官方 `--dsw-*` Token 层、客户端 UI 槽位与宿主 Web 资源路由，在保持 DSH 原生交互与无障碍能力不变的前提下，重塑窗口外壳、顶栏会话标题、侧栏宽度记忆、底部嵌套输入框、34 组模型厂商矢量图标、离线字体与 Markdown 阅读排版，并在禁用或卸载时完整清理所有样式与运行时挂载。
 
-1. Open DeepSeek Harness.
-2. Go to **Plugins** (**插件**) → **Add plugin** (**添加插件**).
-3. Select the `dsh-antigravity-theme` plugin directory (or extract the release `.zip` first).
-4. Enable **Antigravity 主题 / Antigravity theme** and enjoy.
+---
 
-## Architecture & DSH Spec Compliance
+## 核心特性
 
-- **Manifest (`package.json`)**: Declares `dsh.manifestVersion`, `dsh.bundle.patch`, `dsh.client`, `engines.dsh`, `./client`, `./locale/*.json`, and `./icon`.
-- **Host entry (`index.js`)**: Zero hard dependencies (`inject = []`) with optional `webserver/index-inject` pre-paint canvas CSS (`#FAFAFA` / `#131313`).
-- **Client entry (`client.js`)**: Registers through `window.__ModuleLoader__.load`, uses only `require('react')`, applies full light/dark `--dsw-*` tokens via `ctx.theme.overrideTokens`, shadows brand/hero slots at `priority: -10`, and tears down every resource cleanly via `ctx.effect` on unload.
+- **极简双色外壳与悬浮圆角画布**：采用 `#FAFAFA`（浅色）/ `#131313`（深色）窗口外壳与侧栏承载 `#FFFFFF` / `#1B1B1D` 圆角主对话卡片与右侧预览卡片；同时在宿主首屏预绘阶段同步浅色、深色与跟随系统三态背景色，避免启动闪白。
+- **顶部标题栏会话标题与悬停视图标签**：将会话标题、内联视图页签（对话 / 轨迹 / 上下文 / 编队）与右上角操作栏收纳进顶部 `40px` 外壳栏；视图标签静默隐藏，悬停、聚焦、展开下拉或处于非默认视图时平滑浮现，并配备独立的向下轻箭头视图切换图标与深炭灰（`#3F3F46` / `#D4D4D8`）拱形 `A` 标志；支持一键隐藏 Windows 端左上角「应用 / 编辑」菜单栏。
+- **250px 侧栏下限与折叠宽度记忆**：在不修改 DSH 核心安装包的前提下，将侧栏默认宽度与最小拖拽宽度从 `280 / 264px` 调整为 `250px`（范围 `250–420px`），折叠再展开或重启后自动恢复上次展开宽度，并修正从 `250–263px` 向外拖拽时的指针偏移基准。
+- **Antigravity 输入框、精简图片附件条与 34 组官方厂商图标**：
+  - 欢迎页居中展示拱形 `A` 标志并将输入框底部居中，采用同心四边嵌套灰框；默认卡片高度与 `18px` 圆角贴合桌面端紧凑比例。
+  - **模型选择置左、权限选择置右**，模型下拉菜单自动左对齐触发按钮；通过官方 `conversation.input.model.label` 槽位按模型 ID/名称自动匹配 34 组主流 AI 厂商矢量图标（DeepSeek、OpenAI/GPT/Codex、Claude、Gemini/Gemma、Qwen、GLM、Kimi、MiniMax、Grok、Meta/Llama、Doubao/Seed、Mistral、StepFun、Cohere、Baidu/Ernie、Tencent/Hunyuan、Microsoft/Phi、NVIDIA/Nemotron、Perplexity、Xiaomi MiMo 等）。
+  - 图片附件预览条采用紧凑 `36×36px` 圆角缩略图、顶部微浮圆形删除按钮与底部内缩 `1px` 分隔线。
+  - 发送按钮采用黑白高对比圆形、圆润紧凑上箭头与浅灰禁用态；会话运行时停止按钮自动切换为浅灰圆底 + 整数像素 `10×10px` 珊瑚红圆角方块。
+- **反重力悬浮运行动效、内置离线字体与 Markdown 排版**：
+  - 运行状态将默认小鲸鱼替换为反重力轻浮拱形 `A` 与中性石墨/银灰扫光（支持 `prefers-reduced-motion` 自动静止）。
+  - 内置开源 SIL OFL 1.1 **Inter Variable** 与 **JetBrains Mono Variable**（常规与斜体）字体，由宿主匿名 `WebResourceRoute` 本地离线提供，仅覆盖默认字体栈，不覆盖用户在「设置 → 字体」中的手动自定义。
+  - 优化对话正文标题层级、柔灰行内代码胶囊、引用块、表格与保持顶栏吸顶的代码块样式；用户消息采用悬浮白底气泡卡片，左侧轮次导航条渲染为极简竖向圆点。
+- **12 项实时可切换开关 & 原生生态兼容**：可在「插件 → Antigravity 主题」详情页或「设置 → 通用 → Antigravity 主题外观」实时开关全部 12 项视觉与布局特性并支持一键恢复默认，与 `dsh-antigravity-preset` 的步骤卡片、Orchestrator 停靠栏及 Swarm 面板天然协调。
 
-## Verification
+---
 
-Run the automated contract & syntax test suite:
+## 系统架构
 
-```bash
-node --test test/theme-contract.test.mjs
+```mermaid
+flowchart LR
+  subgraph Host["DSH Host 平面 (index.js)"]
+    Prepaint["webserver/index-inject<br/>浅/深/系统三态首屏防闪白"]
+    Fonts["WebResourceRoute (anonymous)<br/>/dsh-antigravity-theme/fonts/*"]
+  end
+
+  subgraph Client["DSH Web 客户端 (client.js)"]
+    Tokens["ctx.theme.overrideTokens<br/>全量 light/dark --dsw-* Token"]
+    Skin["作用域 CSS + @font-face<br/>外壳 / 顶栏 / 输入框 / Markdown / 动效"]
+    Sprite["IconSpriteController<br/>可逆侧栏与工具栏图标替换"]
+    Slots["官方 UI 槽位挂载<br/>品牌标志 / 模型厂商图标 / 双端设置行"]
+    Sidebar["SidebarWidthPolicy<br/>250px 下限 / 折叠记忆 / 同步轨道变量"]
+  end
+
+  Host -->|预绘背景 & 离线字体| Skin
+  Slots -->|实时开关同步| Skin
+  Slots -->|实时开关同步| Sprite
+  Slots -->|实时开关同步| Sidebar
+  Tokens --> Client
 ```
 
-## License
+---
 
-MIT
+## 实时自定义开关（12 项）
+
+以下 12 项开关默认全部开启，可在 **「插件 → Antigravity 主题」** 详情页或 **「设置 → 通用 → Antigravity 主题外观」** 实时切换（两端共享同一状态控制器并持久保存在浏览器本地存储）：
+
+| 开关项 | 说明 |
+| --- | --- |
+| Antigravity 标志、纯净欢迎页与运行动效 | 显示顶栏/侧栏/欢迎页拱形 `A` 标志、隐藏欢迎页背景图形，并将运行态指示替换为悬浮 `A` 银灰扫光 |
+| 悬浮圆角工作区画布 | 在 `#FAFAFA` / `#131313` 外壳内以圆角卡片形式承载主对话区与右侧预览区 |
+| 顶部标题栏会话标题 | 将会话标题、悬停显现的视图标签与右上角操作融入顶部 `40px` 外壳栏 |
+| 隐藏 Windows 顶栏「应用 / 编辑」菜单 | 隐藏 Windows 桌面端左上角「应用」「编辑」菜单栏，关闭后立即恢复 |
+| 250px 侧栏下限与折叠宽度记忆 | 将侧栏默认与最小拖拽宽度调整为 `250px`，折叠再展开或重启后恢复上次展开宽度 |
+| Antigravity 输入框布局 | 模型置左、权限置右、精简 `36×36px` 图片附件条与分隔线、新会话页底部四边嵌套灰框 |
+| 模型厂商图标 | 通过 `conversation.input.model.label` 槽位按模型 ID 自动显示 34 组官方厂商矢量图标 |
+| Antigravity 侧边栏与工具栏图标 | 可逆替换新建会话、插件网格、文件夹、视图下拉切换、侧栏折叠与设置等图标 |
+| Antigravity 离线字体（Inter & JetBrains Mono） | 使用内置离线 SIL OFL 字体作为默认界面与代码字体，保留用户自定义字体设置 |
+| Antigravity 风格 Markdown 排版 | 优化正文标题间距、柔灰行内代码胶囊、引用块、表格与代码块边框质感 |
+| 圆点式对话导航轨 | 将左侧轮次导航条样式化为极简竖向圆点 |
+| Antigravity 发送与红色停止按钮 | 黑白极简发送键、圆润紧凑箭头、浅灰禁用态以及运行时的浅灰圆底珊瑚红停止键 |
+
+---
+
+## 250px 侧栏下限与折叠记忆机制
+
+DSH 内置布局模块将侧栏默认宽度与硬下限设为 `280px` / `264px`，且折叠时写入 `0`、再次展开时复位为 `280px`。本主题在客户端通过轻量级运行时策略无侵入地增强该行为：
+
+- **零强依赖挂载**：不将 `layout` 写入插件硬依赖，通过 `ctx.slots.entries('root')` 与 `ctx.slots.subscribe('root', ...)` 弹性挂载共享布局 store 实例。
+- **首启平滑迁移**：首次启用时，将缺失、`0`、`264`、`280` 自动迁移为 `250px`；若用户原本已手动拖宽至其他数值（如 `340px`），则保留原宽度。
+- **同步视觉轨道与精准指针补偿**：当宽度处于 `250–263px` 区间时，在 store 订阅回调中同步发布 `--ag-sidebar-tight-width` 与 `--ag-sidebar-tight-tracks` CSS 变量（含右栏打开时的轨道几何，零 `MutationObserver` 延迟），仅对 `[data-side='sidebar']` 拖拽手柄应用指针起始偏移补偿；窄屏抽屉模式（`< 1024px`）沿用宿主原生行为。
+- **可逆清理**：在设置中关闭该开关或禁用/卸载插件后，立即还原原始 `setSidebar` / `toggleSidebar` 引用并清除全部自定义属性与 CSS 变量。
+
+---
+
+## 安装指南
+
+### 方式一：通过 npm / 插件市场安装（推荐）
+
+```powershell
+dsh plugin add dsh-antigravity-theme
+```
+
+或在 DSH 客户端左侧 **插件市场 → 主题** 分区搜索 `dsh-antigravity-theme` 一键安装并启用。
+
+> [!TIP]
+> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.0.6`。
+
+### 方式二：通过源码目录安装
+
+1. 克隆本仓库或解压发布的安装包至本地目录（确保目录根下直接包含 `package.json`）：
+   ```powershell
+   git clone https://github.com/DawnFz/dsh-antigravity-theme.git
+   ```
+2. 在 DeepSeek Harness 客户端打开 **插件** → 选择 **添加插件** 并指向上述目录。
+3. 启用 **Antigravity 主题** 后刷新或重启 DSH Desktop 即可生效（离线字体路由需重启宿主加载）。
+
+---
+
+## 仓库目录结构
+
+```text
+dsh-antigravity-theme/
+├── package.json                  # DSH bundle/client 清单、exports 与 npm 发布配置
+├── cordis.patch.yml              # Cordis 插件挂载补丁
+├── index.js                      # Host 入口：三态首屏防闪白预绘与匿名离线字体路由
+├── client.js                     # Web 客户端：Token 覆盖、皮肤 CSS、34 厂商图标、侧栏策略与双端设置
+├── icon.svg                      # 36×36 透明底 SVG 插件图标
+├── locale/                       # 插件管理器展示元信息 (`en.json`, `zh.json`)
+├── fonts/                        # 自托管离线 SIL OFL 字体 (`InterVariable` / `JetBrainsMonoVariable` / `OFL.txt`)
+├── docs/                         # 插件详情页双色矢量预览 (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
+├── assets/                       # 插件市场展示高清截图（仅源码仓）
+├── screenshots.json              # 插件市场截图清单（仅源码仓）
+├── test/                         # 自动化契约与回归测试（仅源码仓，10 项）
+│   ├── theme-contract.test.mjs   # 清单、图标、宿主字体路由、Token、CSS 与槽位清理测试（4 项）
+│   └── sidebar-width.test.mjs    # 250px 侧栏迁移、夹紧、折叠记忆、指针补偿与卸载测试（6 项）
+└── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
+```
+
+---
+
+## 开发与测试
+
+零构建工具链、零外部运行时依赖，直接通过 Node.js 原生测试运行器执行全部 **10 项自动化契约与回归测试**：
+
+```powershell
+# 1. JS 语法与 JSON 校验
+node --check index.js
+node --check client.js
+node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
+
+# 2. 运行全部 10 项测试
+npm test
+```
+
+---
+
+## 第三方许可与致谢
+
+本插件内置的离线可变字体（Inter、JetBrains Mono，SIL OFL 1.1）与模型厂商矢量图标（派生自 `@lobehub/icons`，MIT）均保留各自原有许可协议与商标权属，详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+
+---
+
+## 开源协议
+
+基于 [MIT License](./LICENSE) 开源。

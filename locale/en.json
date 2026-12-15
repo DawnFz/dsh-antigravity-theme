@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Antigravity theme",
-    "description": "Transforms DeepSeek Harness to resemble Google Antigravity in both light and dark modes: crisp #FAFAFA / #131313 shell, framed rounded workspace canvas, left-aligned muted New Session bar, two-tier double-bezel composer with monochrome ink send button, floating user message bubbles, circular dot turn navigator, and Antigravity brand marks. Fine-tune individual visual elements in Settings > General > Antigravity theme; disabling the plugin restores every default token, slot, and style cleanly.",
+    "description": "Transforms DeepSeek Harness to resemble Google Antigravity in both light and dark modes: crisp #FAFAFA / #131313 shell, top titlebar session header with hover-reveal view tabs and optional Windows App/Edit menu hiding, 250px sidebar min width with collapse memory, framed rounded workspace canvas, Antigravity icons, bottom-docked composer with compact image strip and official model vendor icons, coral-red stop control, floating arch running animation, bundled offline Inter & JetBrains Mono fonts, and Antigravity Markdown typography. Fine-tune all 12 toggles live on this plugin page or in Settings > General.",
     "detail": "docs/DETAIL.md"
   }
 }
