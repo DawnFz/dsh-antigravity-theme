@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Antigravity theme",
+    "description": "Transforms DeepSeek Harness to resemble Google Antigravity in both light and dark modes: crisp #FAFAFA / #131313 shell, framed rounded workspace canvas, left-aligned muted New Session bar, two-tier double-bezel composer with monochrome ink send button, floating user message bubbles, circular dot turn navigator, and Antigravity brand marks. Fine-tune individual visual elements in Settings > General > Antigravity theme; disabling the plugin restores every default token, slot, and style cleanly.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,4 @@
+# Google Antigravity inspired UI theme bundle for DeepSeek Harness.
+- insert:
+    - id: antigravity-theme
+      name: dsh-antigravity-theme
