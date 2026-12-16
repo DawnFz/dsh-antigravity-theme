@@ -17,7 +17,7 @@
   </tr>
 </table>
 
-为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.0.6`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
+为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.0.8`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
 
 本插件以零外部运行时依赖、纯 ESM 方式接入 DSH 的官方 `--dsw-*` Token 层、客户端 UI 槽位与宿主 Web 资源路由，在保持 DSH 原生交互与无障碍能力不变的前提下，重塑窗口外壳、顶栏会话标题、侧栏宽度记忆、底部嵌套输入框、34 组模型厂商矢量图标、离线字体与 Markdown 阅读排版，并在禁用或卸载时完整清理所有样式与运行时挂载。
 
@@ -30,14 +30,14 @@
 - **250px 侧栏下限与折叠宽度记忆**：在不修改 DSH 核心安装包的前提下，将侧栏默认宽度与最小拖拽宽度从 `280 / 264px` 调整为 `250px`（范围 `250–420px`），折叠再展开或重启后自动恢复上次展开宽度，并修正从 `250–263px` 向外拖拽时的指针偏移基准。
 - **Antigravity 输入框、精简图片附件条与 34 组官方厂商图标**：
   - 欢迎页居中展示拱形 `A` 标志并将输入框底部居中，采用同心四边嵌套灰框；默认卡片高度与 `18px` 圆角贴合桌面端紧凑比例。
-  - **模型选择置左、权限选择置右**，模型下拉菜单自动左对齐触发按钮；通过官方 `conversation.input.model.label` 槽位按模型 ID/名称自动匹配 34 组主流 AI 厂商矢量图标（DeepSeek、OpenAI/GPT/Codex、Claude、Gemini/Gemma、Qwen、GLM、Kimi、MiniMax、Grok、Meta/Llama、Doubao/Seed、Mistral、StepFun、Cohere、Baidu/Ernie、Tencent/Hunyuan、Microsoft/Phi、NVIDIA/Nemotron、Perplexity、Xiaomi MiMo 等）。
+  - **模型选择置左、权限选择置右**，模型下拉菜单自动左对齐触发按钮；根据原生选择器的服务商与模型标识，在标签外层显示图标，保留第三方插件提供的模型名、倍率和徽标。按模型 ID 和目录名称匹配 34 组主流 AI 厂商矢量图标（DeepSeek、OpenAI/GPT/Codex、Claude、Gemini/Gemma、Qwen、GLM、Kimi、MiniMax、Grok、Meta/Llama、Doubao/Seed、Mistral、StepFun、Cohere、Baidu/Ernie、Tencent/Hunyuan、Microsoft/Phi、NVIDIA/Nemotron、Perplexity、Xiaomi MiMo 等）。
   - 图片附件预览条采用紧凑 `36×36px` 圆角缩略图、顶部微浮圆形删除按钮与底部内缩 `1px` 分隔线。
   - 发送按钮采用黑白高对比圆形、圆润紧凑上箭头与浅灰禁用态；会话运行时停止按钮自动切换为浅灰圆底 + 整数像素 `10×10px` 珊瑚红圆角方块。
 - **反重力悬浮运行动效、内置离线字体与 Markdown 排版**：
   - 运行状态将默认小鲸鱼替换为反重力轻浮拱形 `A` 与中性石墨/银灰扫光（支持 `prefers-reduced-motion` 自动静止）。
   - 内置开源 SIL OFL 1.1 **Inter Variable** 与 **JetBrains Mono Variable**（常规与斜体）字体，由宿主匿名 `WebResourceRoute` 本地离线提供，仅覆盖默认字体栈，不覆盖用户在「设置 → 字体」中的手动自定义。
   - 优化对话正文标题层级、柔灰行内代码胶囊、引用块、表格与保持顶栏吸顶的代码块样式；用户消息采用悬浮白底气泡卡片，左侧轮次导航条渲染为极简竖向圆点。
-- **12 项实时可切换开关 & 原生生态兼容**：可在「插件 → Antigravity 主题」详情页或「设置 → 通用 → Antigravity 主题外观」实时开关全部 12 项视觉与布局特性并支持一键恢复默认，与 `dsh-antigravity-preset` 的步骤卡片、Orchestrator 停靠栏及 Swarm 面板天然协调。
+- **实时外观与实验性会话动效设置**：可在「插件 → Antigravity 主题」详情页或「设置 → 通用 → Antigravity 主题外观」同步调整 12 项外观与布局开关，以及实验性的本地消息入场与输入框平滑光标。支持一键恢复默认，与 `dsh-antigravity-preset` 的步骤卡片、Orchestrator 停靠栏及 Swarm 面板协调。
 
 ---
 
@@ -52,9 +52,9 @@ flowchart LR
 
   subgraph Client["DSH Web 客户端 (client.js)"]
     Tokens["ctx.theme.overrideTokens<br/>全量 light/dark --dsw-* Token"]
-    Skin["作用域 CSS + @font-face<br/>外壳 / 顶栏 / 输入框 / Markdown / 动效"]
+    Skin["作用域 CSS + @font-face<br/>外壳 / 顶栏 / 输入框 / 模型菜单 / Markdown / 动效"]
     Sprite["IconSpriteController<br/>可逆侧栏与工具栏图标替换"]
-    Slots["官方 UI 槽位挂载<br/>品牌标志 / 模型厂商图标 / 双端设置行"]
+    Slots["官方 UI 槽位挂载<br/>品牌标志 / 模型目录样式 / 双端设置行"]
     Sidebar["SidebarWidthPolicy<br/>250px 下限 / 折叠记忆 / 同步轨道变量"]
   end
 
@@ -67,9 +67,9 @@ flowchart LR
 
 ---
 
-## 实时自定义开关（12 项）
+## 实时自定义开关
 
-以下 12 项开关默认全部开启，可在 **「插件 → Antigravity 主题」** 详情页或 **「设置 → 通用 → Antigravity 主题外观」** 实时切换（两端共享同一状态控制器并持久保存在浏览器本地存储）：
+以下 12 项外观与布局开关默认全部开启，可在 **「插件 → Antigravity 主题」** 详情页或 **「设置 → 通用 → Antigravity 主题外观」** 实时切换。「会话动效（实验性）」分组提供一个总开关，另有两个开关分别控制本地消息入场和输入框平滑光标。
 
 | 开关项 | 说明 |
 | --- | --- |
@@ -79,12 +79,22 @@ flowchart LR
 | 隐藏 Windows 顶栏「应用 / 编辑」菜单 | 隐藏 Windows 桌面端左上角「应用」「编辑」菜单栏，关闭后立即恢复 |
 | 250px 侧栏下限与折叠宽度记忆 | 将侧栏默认与最小拖拽宽度调整为 `250px`，折叠再展开或重启后恢复上次展开宽度 |
 | Antigravity 输入框布局 | 模型置左、权限置右、精简 `36×36px` 图片附件条与分隔线、新会话页底部四边嵌套灰框 |
-| 模型厂商图标 | 通过 `conversation.input.model.label` 槽位按模型 ID 自动显示 34 组官方厂商矢量图标 |
+| 模型厂商图标 | 在原生模型按钮、菜单当前值和选项行显示厂商图标。若其他插件也提供图标，可单独关闭此项 |
 | Antigravity 侧边栏与工具栏图标 | 可逆替换新建会话、插件网格、文件夹、视图下拉切换、侧栏折叠与设置等图标 |
 | Antigravity 离线字体（Inter & JetBrains Mono） | 使用内置离线 SIL OFL 字体作为默认界面与代码字体，保留用户自定义字体设置 |
 | Antigravity 风格 Markdown 排版 | 优化正文标题间距、柔灰行内代码胶囊、引用块、表格与代码块边框质感 |
 | 圆点式对话导航轨 | 将左侧轮次导航条样式化为极简竖向圆点 |
 | Antigravity 发送与红色停止按钮 | 黑白极简发送键、圆润紧凑箭头、浅灰禁用态以及运行时的浅灰圆底珊瑚红停止键 |
+
+### 会话动效
+
+| 开关项 | 默认值 | 说明 |
+| --- | --- | --- |
+| 启用会话动效（实验性） | 开启 | 跟随系统减弱动态效果设置，关闭后暂停消息与光标动效 |
+| 本地消息轻盈入场（实验性） | 开启 | 主会话里，本机新发的文本气泡首次可见时，在 `320ms` 内上浮 `24px`，轻微放大并淡入。消息排队时保持静止。自动发送时等上一轮折叠结束、气泡进入可见区域再播放；从队列插话时在气泡首次出现时播放。消息确认时延续同一次动画 |
+| 输入框平滑光标（实验性） | 关闭 | 打字、输入法组词、方向键和换行都采用 `140ms` 滑动。连续输入时从当前位置转向新目标。输入框为空、拖选文字或定位不可靠时使用原生光标 |
+
+旧版偏好会自动补全新选项。开启系统减弱动效、隐藏页面或卸载主题时，会话动效停止。手动翻阅聊天记录时，气泡不会补播入场动画。
 
 ---
 
@@ -110,7 +120,7 @@ dsh plugin add dsh-antigravity-theme
 或在 DSH 客户端左侧 **插件市场 → 主题** 分区搜索 `dsh-antigravity-theme` 一键安装并启用。
 
 > [!TIP]
-> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.0.6`。
+> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.0.8`。
 
 ### 方式二：通过源码目录安装
 
@@ -137,8 +147,8 @@ dsh-antigravity-theme/
 ├── docs/                         # 插件详情页双色矢量预览 (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
 ├── assets/                       # 插件市场展示高清截图（仅源码仓）
 ├── screenshots.json              # 插件市场截图清单（仅源码仓）
-├── test/                         # 自动化契约与回归测试（仅源码仓，10 项）
-│   ├── theme-contract.test.mjs   # 清单、图标、宿主字体路由、Token、CSS 与槽位清理测试（4 项）
+├── test/                         # 自动化契约与回归测试（仅源码仓，33 项）
+│   ├── theme-contract.test.mjs   # 清单、主题、槽位清理、消息入场和光标滑动测试（27 项）
 │   └── sidebar-width.test.mjs    # 250px 侧栏迁移、夹紧、折叠记忆、指针补偿与卸载测试（6 项）
 └── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
 ```
@@ -147,7 +157,7 @@ dsh-antigravity-theme/
 
 ## 开发与测试
 
-零构建工具链、零外部运行时依赖，直接通过 Node.js 原生测试运行器执行全部 **10 项自动化契约与回归测试**：
+零构建工具链、零外部运行时依赖，直接通过 Node.js 原生测试运行器执行全部 **33 项自动化契约与回归测试**：
 
 ```powershell
 # 1. JS 语法与 JSON 校验
@@ -155,7 +165,7 @@ node --check index.js
 node --check client.js
 node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
 
-# 2. 运行全部 10 项测试
+# 2. 运行全部 33 项测试
 npm test
 ```
 

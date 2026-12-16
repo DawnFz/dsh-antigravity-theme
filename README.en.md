@@ -17,7 +17,7 @@
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.6`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.8`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -30,14 +30,14 @@ Built with zero runtime dependencies and pure ESM, this plugin integrates with D
 - **250px Sidebar Min Width & Collapse Memory**: Lowers DSH's default and minimum sidebar drag floor from `280 / 264px` to `250px` (`250–420px` range) without touching core files, restores the last expanded width across collapse/expand and reloads, and calibrates outward drag pointer offsets from `250–263px`.
 - **Antigravity Composer, Compact Attachment Strip & 34 Official Vendor Icons**:
   - Centers the pearl-silver arched `A` mark on empty welcome sessions with a bottom-docked concentric four-sided grey tray around the `18px`-radius composer card.
-  - Places **Model selection on the left** (with left-aligned popup menu) and **Permission mode on the right**, rendering 34 official vendor SVG marks (DeepSeek, OpenAI/GPT/Codex, Claude, Gemini/Gemma, Qwen, GLM, Kimi, MiniMax, Grok, Meta/Llama, Doubao/Seed, Mistral, StepFun, Cohere, Baidu/Ernie, Tencent/Hunyuan, Microsoft/Phi, NVIDIA/Nemotron, Perplexity, Xiaomi MiMo, and more) via the official `conversation.input.model.label` slot.
+  - Places **Model selection on the left** (with left-aligned popup menu) and **Permission mode on the right**, rendering 34 official vendor SVG marks (DeepSeek, OpenAI/GPT/Codex, Claude, Gemini/Gemma, Qwen, GLM, Kimi, MiniMax, Grok, Meta/Llama, Doubao/Seed, Mistral, StepFun, Cohere, Baidu/Ernie, Tencent/Hunyuan, Microsoft/Phi, NVIDIA/Nemotron, Perplexity, Xiaomi MiMo, and more) on the native model selector. Matching uses the provider and model IDs from the catalog. Other plugins keep control of their labels, rates and badges.
   - Styles composer image previews as compact `36×36px` rounded thumbnails with a floating circular remove pill and an inset `1px` hairline divider above the draft editor.
   - Monochrome high-contrast send button with a compact soft-curved upward arrow and clear light-gray disabled tint; switches to a soft gray circle with a crisp pixel-snapped `10×10px` coral-red stop square during active runs.
 - **Floating Arch Running Motion, Offline Fonts & Antigravity Markdown**:
   - Replaces the default running whale animation with a levitating arched `A` and neutral graphite/silver shimmer (honoring `prefers-reduced-motion`).
   - Bundles self-hosted SIL OFL 1.1 **Inter Variable** and **JetBrains Mono Variable** (regular & italic) served locally over an anonymous DSH `WebResourceRoute`, overriding only default font stacks while respecting custom choices in Settings → Fonts.
   - Refines chat headings, soft inline-code pills, callout blockquotes, tables, and sticky-safe code blocks; renders user messages as floating elevated cards and styles the turn navigator as minimalist circular dots.
-- **12 Synchronized Live Toggles & Ecosystem Compatibility**: Every visual and layout refinement can be toggled live on **Plugins → Antigravity theme** or **Settings → General → Antigravity theme** with one-click reset, working seamlessly alongside `dsh-antigravity-preset` (Steps cards, Orchestrator dock, and Swarm panel).
+- **Live Appearance & Experimental Conversation Motion Settings**. The 12 appearance and layout switches and the experimental message and caret controls stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**, with one-click reset and compatibility with `dsh-antigravity-preset` Steps cards, Orchestrator dock and Swarm panel.
 
 ---
 
@@ -52,9 +52,9 @@ flowchart LR
 
   subgraph Client["DSH Web Client (client.js)"]
     Tokens["ctx.theme.overrideTokens<br/>Full Light/Dark --dsw-* Tokens"]
-    Skin["Scoped CSS + @font-face<br/>Shell / Header / Composer / Markdown / Motion"]
+    Skin["Scoped CSS + @font-face<br/>Shell / Header / Composer / Model Menu / Markdown / Motion"]
     Sprite["IconSpriteController<br/>Reversible Sidebar & Toolbar Glyphs"]
-    Slots["Official UI Slots<br/>Brand Marks / Model Icons / Dual Settings"]
+    Slots["Official UI Slots<br/>Brand Marks / Catalog Styles / Dual Settings"]
     Sidebar["SidebarWidthPolicy<br/>250px Floor / Collapse Memory / Sync Tracks"]
   end
 
@@ -67,9 +67,9 @@ flowchart LR
 
 ---
 
-## Live Customization Toggles (`12` Total)
+## Live Customization Toggles
 
-All 12 toggles default to `true` and stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**:
+The 12 appearance and layout switches below default to `true`. The Conversation motion group adds a master switch and separate controls for local message arrival and the smooth composer caret. Both **Plugins → Antigravity theme** and **Settings → General → Antigravity theme** share the same preferences, persisted in browser local storage.
 
 | Toggle | Description |
 | --- | --- |
@@ -79,12 +79,22 @@ All 12 toggles default to `true` and stay synchronized between **Plugins → Ant
 | Hide Windows App / Edit menu | Hide the top-left Application and Edit caption menu buttons on Windows desktop |
 | 250px sidebar min width & collapse memory | Lower default and minimum sidebar width to `250px` and restore last expanded width after collapse or reload |
 | Antigravity composer layout | Left model picker, right permission picker, compact `36×36px` image strip with divider, and welcome four-sided tray |
-| Model vendor icons | Render 34 official vendor SVG marks by model ID in the composer trigger and model menu |
+| Model vendor icons | Show vendor icons on the native trigger, current menu value and model rows. Turn this off separately if another plugin also supplies icons |
 | Antigravity sidebar & toolbar icons | Reversibly swap sidebar and toolbar glyphs (+, plugins grid, folders, view chevron, sidebar toggle, settings) |
 | Antigravity offline fonts (Inter & JetBrains Mono) | Apply bundled SIL OFL Inter & JetBrains Mono as default UI/code fonts without overriding Settings → Fonts |
 | Antigravity Markdown typography | Refine chat headings, inline-code pills, blockquotes, tables, and code block borders |
 | Circular dot turn navigator | Style the left turn rail as minimalist dots |
 | Antigravity send & red stop controls | Monochrome send button with compact rounded arrow, clear disabled tint, and coral-red stop square while running |
+
+### Conversation motion
+
+| Control | Default | Behavior |
+| --- | --- | --- |
+| Enable conversation motion (Experimental) | On | Honors system reduced-motion settings; disables message and caret motion when switched off |
+| Local message arrival (Experimental) | On | New local text bubbles in the main conversation rise `24px`, scale up slightly and fade in over `320ms`. Queued messages stay still. On automatic delivery, the entrance waits for the previous turn to finish folding and the bubble to settle in view. A message steered from the queue animates on first appearance. Confirmation continues the same animation without replaying it |
+| Smooth composer caret (Experimental) | Off | Typing, IME composition, arrow keys and line changes use a `140ms` glide. Each keystroke redirects the caret from its current position. An empty composer, drag selections and uncertain positions use the native caret |
+
+Existing preferences receive defaults for new options. System reduced motion, hiding the page or unloading the theme stops conversation motion. Reading earlier messages does not replay their entrance animations.
 
 ---
 
@@ -110,7 +120,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.6`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.8`.
 
 ### Option 2: Install from Source Directory
 
@@ -137,8 +147,8 @@ dsh-antigravity-theme/
 ├── docs/                         # Dual-mode vector detail preview (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
 ├── assets/                       # Storefront preview screenshots (GitHub repo only)
 ├── screenshots.json              # Storefront screenshot manifest (GitHub repo only)
-├── test/                         # Automated contract & regression tests (GitHub repo only, 10 tests)
-│   ├── theme-contract.test.mjs   # Manifest, icon, font route, tokens, CSS & cleanup checks (4 tests)
+├── test/                         # Automated contract & regression tests (GitHub repo only, 33 tests)
+│   ├── theme-contract.test.mjs   # Manifest, theme, slot cleanup, message arrival and caret motion (27 tests)
 │   └── sidebar-width.test.mjs    # 250px migration, clamping, memory, drag offset & teardown checks (6 tests)
 └── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
 ```
@@ -147,7 +157,7 @@ dsh-antigravity-theme/
 
 ## Testing
 
-Zero build step and zero runtime dependencies — run all **10 automated contract and regression tests** directly with Node.js:
+Zero build step and zero runtime dependencies — run all **33 automated contract and regression tests** directly with Node.js:
 
 ```powershell
 # 1. JS syntax & JSON validation
@@ -155,7 +165,7 @@ node --check index.js
 node --check client.js
 node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
 
-# 2. Run all 10 unit tests
+# 2. Run all 33 tests
 npm test
 ```
 

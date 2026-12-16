@@ -18,6 +18,8 @@ function readJson(rel) {
 test('package.json satisfies DSH bundle & client manifest contract', () => {
   const pkg = readJson('package.json');
   assert.equal(pkg.name, 'dsh-antigravity-theme');
+  assert.match(pkg.description, /^Google Antigravity 风格的 DSH 主题插件/u, 'the package fallback description shown on DSH cards must be Chinese');
+  assert.doesNotMatch(pkg.description, /^Google Antigravity inspired/u);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.icon, './icon.svg');
   assert.equal(typeof pkg.engines?.dsh, 'string');
@@ -164,6 +166,13 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   const attrs = new Map();
   const appendedStyles = [];
   const storage = new Map();
+  const mediaListeners = new Set();
+  const documentListeners = new Map();
+  const reducedMotion = {
+    matches: false,
+    addEventListener(type, listener) { assert.equal(type, 'change'); mediaListeners.add(listener); },
+    removeEventListener(type, listener) { assert.equal(type, 'change'); mediaListeners.delete(listener); },
+  };
 
   const fakeHead = {
     append(el) {
@@ -222,6 +231,11 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   };
 
   const fakeDocument = {
+    visibilityState: 'visible',
+    addEventListener(type, listener) { documentListeners.set(type, listener); },
+    removeEventListener(type, listener) {
+      if (documentListeners.get(type) === listener) documentListeners.delete(type);
+    },
     documentElement: {
       setAttribute(k, v) { attrs.set(k, String(v)); },
       removeAttribute(k) { attrs.delete(k); },
@@ -274,6 +288,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
           loaded.push(entry);
         },
       },
+      matchMedia: () => reducedMotion,
       localStorage: {
         getItem(k) { return storage.has(k) ? storage.get(k) : null; },
         setItem(k, v) { storage.set(k, String(v)); },
@@ -281,6 +296,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
     },
     document: fakeDocument,
     DOMParser: FakeDOMParser,
+    CSS: { escape: value => String(value) },
     URL,
     Object,
     Set,
@@ -305,6 +321,9 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
     useState(init) {
       return [typeof init === 'function' ? init() : init, () => {}];
     },
+    useMemo(fn) {
+      return fn();
+    },
     useEffect() {},
     useId() {
       idSeq += 1;
@@ -327,6 +346,16 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   const activeTokens = new Map();
   const activeLocales = new Map();
   const activeSlotRegs = new Map();
+  const modelDirectoryState = {
+    groups: [
+      { id: 'openrouter', name: 'OpenRouter', models: [
+        { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+        { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+      ] },
+      { id: 'local', name: 'Local', models: [{ id: 'my-custom-7b', name: 'My Custom 7B' }] },
+    ],
+  };
+  const modelDirectory = { getSnapshot: () => modelDirectoryState, subscribe: () => () => {} };
 
   const ctx = {
     logger: { warn(msg) { throw new Error(`unexpected warning: ${msg}`); } },
@@ -340,6 +369,18 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
         activeLocales.set(ns, dicts);
         return () => { activeLocales.delete(ns); };
       },
+    },
+    inject(services, callback) {
+      assert.equal(services.length, 1);
+      assert.equal(services[0], 'modelDirectories');
+      callback({
+        modelDirectories: { directoryFor: () => modelDirectory },
+        effect: fn => {
+          const cleanup = fn();
+          if (typeof cleanup === 'function') effectCleanups.push(cleanup);
+        },
+        slots: ctx.slots,
+      });
     },
     theme: {
       overrideTokens(src, tokens) {
@@ -383,6 +424,11 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   const cssText = appendedStyles[0].textContent;
   const cssNoComments = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.equal((cssText.match(/\{/g) || []).length, (cssText.match(/\}/g) || []).length, 'CSS braces must be balanced');
+  const reducedCss = cssNoComments.slice(cssNoComments.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  for (const [tag, suffix] of [['button', '_trigger'], ['select', '_select']]) {
+    const selector = `[data-composer-card] ${tag}[class*='${suffix}']:not([data-slot='conversation.input.model'] ${tag})`;
+    assert.ok(reducedCss.includes(selector), `reduced motion must match the specificity of ${tag} transitions`);
+  }
 
   // Regression assertions covering layout framing, composer, icons, and accessibility contracts
   assert.doesNotMatch(cssNoComments, /(?<!\[data-slot='root'\] > )\[class\*='_frame'\]/, '_frame must be scoped strictly to AppFrame root');
@@ -391,8 +437,10 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.doesNotMatch(cssNoComments, /\[data-phase\]\s*>\s*\[data-conversation-content\]/, 'conversation content is wrapped in factory slot and cannot use direct child >');
   assert.match(cssNoComments, /button\[class\*='_trigger'\]:not\(\[class\*='_rail'\]\)/, 'settings trigger must target button only');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.dock'\] > \[data-slot-item\] > \*/, 'hero tray check must inspect children inside [data-slot-item]');
-  assert.match(cssNoComments, /\[data-slot='conversation\.input\.model'\] > :not\(\[data-slot-item\]\)/, 'model selector single-slot child must be ordered to left side of composer toolbar');
-  assert.match(cssNoComments, /\[data-slot='conversation\.input\.model'\] > \[data-slot-item\] > \*\s*\{\s*order:\s*20;/, 'model selector must be ordered to left side of composer toolbar');
+  assert.match(cssNoComments, /\[data-slot='conversation\.input\.model'\]\[data-plugin='@deepseek-ai\/dsh-client-ui-model-selection'\] > :not\(\[data-slot-item\]\)/, 'native model seat order must not style third-party selector replacements');
+  assert.match(cssNoComments, /_modelOption'\]\):hover:not\(:disabled\)/, 'hover styling must not compete with keyboard-highlighted model rows');
+  assert.ok(cssNoComments.includes("button[class*='_trigger']:not([data-slot='conversation.input.model'] button)"), 'global trigger styles must exclude model selector replacement content');
+  assert.match(cssNoComments, /\[data-slot='conversation\.input\.model'\] > \[data-slot-item\]\[data-plugin='@deepseek-ai\/dsh-client-ui-model-selection'\] > \*\s*\{\s*order:\s*20;/, 'native model selector list item must be ordered without touching replacements');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.permission'\] > :not\(\[data-slot-item\]\)/, 'permission selector single-slot child must be ordered to right side of composer toolbar');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.permission'\] > \[data-slot-item\] > \*\s*\{\s*order:\s*70;/, 'permission selector must be ordered to right side of composer toolbar');
   assert.match(cssNoComments, /\[data-conversation-content\]\[data-conversation-variant='main'\]/, 'top titlebar card framing must target main conversation content only');
@@ -419,6 +467,18 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssNoComments, /button\[class\*='_primary'\]:not\(\[data-sending\]\):not\(:has\(> svg > rect\)\):not\(:has\(> svg > use\)\)::before/, 'send arrow must replace only send icon without hiding spinner, stop, or retry icons');
   assert.match(cssNoComments, /--ag-send-disabled-bg:\s*#e5e6eb;/, 'disabled send button must be visibly light gray in light mode');
   assert.match(cssNoComments, /\[data-composer-card\]\s*\{[^}]*border-radius:\s*18px;/, 'composer card must use 18px Antigravity corner radius');
+  const dockRules = cssNoComments.split('}').filter(rule => rule.includes('[data-composer-dock]'));
+  assert.equal(dockRules.length, 2, 'balance the status row by sharing the original 4px bottom clearance');
+  for (const rule of dockRules) {
+    assert.ok(rule.includes(":root[data-ag-theme='1'][data-ag-composer='1']"));
+    assert.ok(rule.includes("[data-conversation-content][data-conversation-variant='main'][data-content-phase='active']"));
+    assert.ok(rule.includes("[data-slot='conversation.composer.bar'][data-plugin='@deepseek-ai/dsh-client-ui-conversation']"));
+    assert.ok(rule.includes(":not([data-conversation-variant='embedded'] *)"));
+    assert.ok(rule.includes(':has(> [data-composer-card] + [data-composer-dock])'));
+    assert.doesNotMatch(rule, /(?:transform|height|position|gap|padding-inline):/);
+  }
+  assert.match(dockRules[0], /\{\s*padding-bottom: 2px;\s*$/);
+  assert.match(dockRules[1], /> \[data-composer-dock\]\s*\{\s*margin-top: 2px;\s*$/);
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] > \[class\*='_rail'\]\s*\{[^}]*border-bottom:\s*1px solid var\(--ag-hairline\);/, 'composer attachment strip must include bottom hairline divider');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] \[class\*='_thumbnail'\]\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/, 'composer attachment thumbnails must use compact 36px footprint');
   assert.match(cssNoComments, /\[data-ag-sidebar-tight='1'\][^\n]*:not\(\[data-sidebar-drawer\]\):not\(\[data-sidebar-collapsed\]\)/, '250..263px tight sidebar CSS must exclude drawer and collapsed frames');
@@ -456,44 +516,30 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.equal(activeSlotRegs.get('conversation.hero.frame:pixel-whale')?.options.priority, -10);
   assert.equal(activeSlotRegs.get('sidebar.brand.mark:single')?.options.priority, -10);
   assert.equal(activeSlotRegs.get('sidebar.brand.name:single')?.options.priority, -10);
-  assert.equal(activeSlotRegs.get('conversation.input.model.label:single')?.options.priority, -10);
-  assert.equal(activeSlotRegs.get('settings.general.item:antigravity-theme-options')?.options.order, 12);
-  assert.equal(activeSlotRegs.get('plugins.bundle.config:dsh-antigravity-theme')?.options.key, 'dsh-antigravity-theme');
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), true);
+  const modelIconEntry = activeSlotRegs.get('conversation.input.overlay:antigravity-model-artwork');
+  assert.ok(modelIconEntry, 'model icons must use an additive overlay rather than the competing label slot');
 
-  // ModelBrandLabel matches official vendor icons cleanly and isolates gradient IDs
-  const ModelBrandLabel = activeSlotRegs.get('conversation.input.model.label:single').component;
-  const vendorCases = [
-    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', 'deepseek'],
-    ['gpt-5.4', 'GPT-5.4', 'openai'],
-    ['claude-opus-4-6', 'Claude Opus 4.6', 'claude'],
-    ['gemini-2.5-pro', 'Gemini 2.5 Pro', 'gemini'],
-    ['qwen3-coder-plus', 'Qwen3 Coder Plus', 'qwen'],
-    ['glm-4.7', 'GLM-4.7', 'zai'],
-    ['kimi-k2-thinking', 'Kimi K2', 'kimi'],
-    ['grok-4-fast', 'Grok 4 Fast', 'grok'],
-    ['doubao-seed-1.6', 'Doubao Seed 1.6', 'bytedance'],
-    ['llama-4-maverick', 'Llama 4', 'meta'],
-    ['minimax-m2.5', 'MiniMax M2.5', 'minimax'],
-    ['devstral-medium', 'Devstral Medium', 'mistral'],
-    ['deepseek-r1-distill-claude', 'DeepSeek R1 Distill', 'deepseek'],
-  ];
-  for (const [id, name, expectedBrand] of vendorCases) {
-    const el = ModelBrandLabel({ provider: { id: 'openrouter', name: 'OpenRouter' }, model: { id, name }, placement: 'option' });
-    const iconSpan = el.children[0];
-    assert.ok(iconSpan, `expected vendor icon for ${id}`);
-    assert.equal(iconSpan.props['data-ag-brand'], expectedBrand, `wrong brand for ${id}`);
-    assert.match(iconSpan.props.dangerouslySetInnerHTML.__html, /^<svg\b/);
-    assert.doesNotMatch(iconSpan.props.dangerouslySetInnerHTML.__html, /__UID__/);
-  }
-  const gemA = ModelBrandLabel({ provider: { id: 'google', name: 'Google' }, model: { id: 'gemini-2.5-pro', name: 'Gemini Pro' }, placement: 'option' });
-  const gemB = ModelBrandLabel({ provider: { id: 'google', name: 'Google' }, model: { id: 'gemini-2.5-flash', name: 'Gemini Flash' }, placement: 'trigger' });
-  assert.notEqual(
-    gemA.children[0].props.dangerouslySetInnerHTML.__html,
-    gemB.children[0].props.dangerouslySetInnerHTML.__html,
-    'multiple gradient vendor icons must receive unique gradient IDs via useId()',
-  );
-  const customEl = ModelBrandLabel({ provider: { id: 'local', name: 'Local' }, model: { id: 'my-custom-7b', name: 'My Custom 7B' }, placement: 'option' });
-  assert.equal(customEl.children[0], null, 'unrecognized custom model must render clean label without false-positive vendor mark');
+  const ModelIconStyles = modelIconEntry.component;
+  const lightIcons = ModelIconStyles({
+    useModelDirectory: selector => selector(modelDirectoryState),
+    useTheme: selector => selector({ active: { colorScheme: 'light' } }),
+  });
+  const darkIcons = ModelIconStyles({
+    useModelDirectory: selector => selector(modelDirectoryState),
+    useTheme: selector => selector({ active: { colorScheme: 'dark' } }),
+  });
+  assert.equal(lightIcons.type, 'style');
+  const iconCss = lightIcons.children[0];
+  assert.match(iconCss, /data-provider-id="openrouter"\]\[data-model-id="deepseek-v4\.1-flash"/);
+  assert.match(iconCss, /data-model-id="gemini-2\.5-pro"/);
+  assert.doesNotMatch(iconCss, /my-custom-7b/, 'unknown brands should keep an undecorated label');
+  assert.match(iconCss, /data-ag-model-icons='1'/);
+  assert.match(iconCss, /background: url\("data:image\/svg\+xml,/);
+  assert.match(iconCss, /color%3D%22%23?18181b/);
+  assert.match(darkIcons.children[0], /color%3D%22%23?f2f2f5/);
+  assert.doesNotMatch(iconCss, /ag-model-label|ag-model-brand-icon/, 'the decoration must not replace the winning label output');
+  assert.equal(lightIcons.props['data-ag-model-artwork'], '');
 
   // CleanHeroFrame HOC MUST preserve children
   const CleanHeroFrame = activeSlotRegs.get('conversation.hero.frame:pixel-whale').component;
@@ -510,9 +556,59 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
 
   // Settings row toggles cleanBrand, modelBrandIcons, and antigravityIcons cleanly and resets
   const SettingsRow = activeSlotRegs.get('settings.general.item:antigravity-theme-options').component;
+  assert.equal(activeSlotRegs.get('plugins.bundle.config:dsh-antigravity-theme').component, SettingsRow);
   const tree = SettingsRow({ t: (k) => dicts.zh[k] ?? k });
   const listNode = tree.children[1];
   assert.equal(listNode.children[0].length, 12);
+  /** Return the controls from the shared motion section in display order. */
+  function motionSwitches(settings) {
+    const section = settings.children.findLast(child => child.props.className === 'ag-theme-settings-list');
+    return section.children.flat().map(row => row.children.find(child => child.props.role === 'switch')?.props);
+  }
+  const motionKeys = ['motionEnabledTitle', 'messageMotionTitle', 'smoothCaretTitle'];
+  for (const [lang, experimental] of [['zh', /实验性/], ['en', /Experimental/]]) {
+    const dict = dicts[lang];
+    const settings = SettingsRow({ t: key => dict[key] });
+    assert.match(settings.children.find(child => child.type === 'h3').children[0], experimental);
+    const switches = motionSwitches(settings);
+    assert.equal(switches.length, motionKeys.length, 'only the master, message and caret switches belong here');
+    for (const [index, key] of motionKeys.entries()) {
+      assert.match(dict[key], experimental);
+      assert.equal(switches[index]?.['aria-label'], dict[key]);
+    }
+    assert.deepEqual(Array.from(switches, item => item['aria-checked']), [true, true, false]);
+    assert.deepEqual(Object.keys(dict).filter(key => /scroll/i.test(key)), []);
+  }
+  const [masterSwitch, , caretSwitch] = motionSwitches(tree);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
+  const messageEntry = activeSlotRegs.get('conversation.input.overlay:antigravity-messageMotion');
+  assert.equal(messageEntry.options.name, 'conversation.input.overlay');
+  assert.equal(messageEntry.component({ sessionId: 'missing-chat-hook' }), null);
+  reducedMotion.matches = true;
+  for (const notify of mediaListeners) notify();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
+  reducedMotion.matches = false;
+  for (const notify of mediaListeners) notify();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
+  fakeDocument.visibilityState = 'hidden';
+  documentListeners.get('visibilitychange')();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
+  fakeDocument.visibilityState = 'visible';
+  documentListeners.get('visibilitychange')();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
+  caretSwitch.onClick();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), true);
+  reducedMotion.matches = true;
+  for (const notify of mediaListeners) notify();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
+  reducedMotion.matches = false;
+  for (const notify of mediaListeners) notify();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), true);
+  masterSwitch.onClick();
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
+  const disabledMotion = motionSwitches(SettingsRow({ t: key => dicts.zh[key] }));
+  assert.deepEqual(Array.from(disabledMotion, item => item.disabled), [false, true, true]);
   const cleanBrandSwitch = listNode.children[0][0].children[1];
   const modelIconsSwitch = listNode.children[0][6].children[1];
   const iconsSwitch = listNode.children[0][7].children[1];
@@ -526,7 +622,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
 
   modelIconsSwitch.props.onClick();
   assert.equal(attrs.get('data-ag-model-icons'), '0');
-  assert.equal(activeSlotRegs.has('conversation.input.model.label:single'), false);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), false);
 
   iconsSwitch.props.onClick();
   assert.equal(attrs.get('data-ag-icons'), '0');
@@ -541,7 +637,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.equal(attrs.get('data-ag-icons'), '1');
   assert.equal(activeSlotRegs.has('conversation.hero.frame:pixel-whale'), true);
   assert.equal(activeSlotRegs.has('sidebar.brand.mark:single'), true);
-  assert.equal(activeSlotRegs.has('conversation.input.model.label:single'), true);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), true);
   for (const sym of spriteSymbols) {
     assert.equal(sym.getAttribute('data-ag-symbol'), '1', `expected ${sym.id} to re-apply on reset`);
   }
@@ -550,12 +646,617 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   for (const cleanup of effectCleanups.reverse()) cleanup();
   assert.equal(appendedStyles.length, 0, 'stylesheet must be removed on dispose');
   assert.equal(attrs.size, 0, 'documentElement flags must be cleared on dispose');
+  assert.equal(mediaListeners.size, 0, 'reduced-motion listeners must be released on dispose');
+  assert.equal(documentListeners.size, 0, 'visibility listeners must be released on dispose');
   assert.equal(activeTokens.size, 0, 'token overrides must be removed on dispose');
   assert.equal(activeLocales.size, 0, 'locale dictionary must be removed on dispose');
   assert.equal(activeSlotRegs.has('conversation.hero.frame:pixel-whale'), false);
   assert.equal(activeSlotRegs.has('sidebar.brand.mark:single'), false);
-  assert.equal(activeSlotRegs.has('conversation.input.model.label:single'), false);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), false);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
+  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
   for (const sym of spriteSymbols) {
     assert.equal(sym.getAttribute('data-orig'), 'yes', `expected ${sym.id} to restore verbatim on dispose`);
   }
+});
+
+/** Exercise the shipped request tracking and animation code without rendering a substitute UI. */
+function loadMessageMotionHelpers() {
+  const source = readText('client.js');
+  const constantsStart = source.indexOf('    const MESSAGE_ARRIVAL_DURATION_MS =');
+  const constantsEnd = source.indexOf('    const SVG_NS', constantsStart);
+  const start = source.indexOf('    function createMessageMotionTracker(');
+  const end = source.indexOf('    function MessageArrival(', start);
+  assert.ok(constantsStart > 0 && constantsEnd > constantsStart && start > 0 && end > start);
+  return vm.runInNewContext(`${source.slice(constantsStart, constantsEnd)}\n${source.slice(start, end)}\n({
+    createMessageMotionTracker,
+    presentMessageArrival: typeof presentMessageArrival === 'function' && presentMessageArrival,
+    isMessageVisible,
+    readyForArrival,
+  })`);
+}
+
+/** Build a submission and append only the kinds used by the Chat projection. */
+function messageScenario(waiting, initialInbox, initialPending = [], initialRows = []) {
+  const { createMessageMotionTracker, ...helpers } = loadMessageMotionHelpers();
+  const pending = (requestId, placement = 'transcript', text = 'test') => ({ requestId, placement, text });
+  const nodes = new Map();
+  let order = ['history'];
+  const add = (key, rpcId, kind = 'user', sourceKind = 'user', messageId = `row-${rpcId}`) => {
+    nodes.set(key, { kind, data: { messageId, source: { kind: sourceKind, rpcId } } });
+    order = [...order, key];
+  };
+  for (const row of initialRows) add(...row);
+  const tracker = createMessageMotionTracker([pending('baseline'), ...initialPending], order, waiting, initialInbox);
+  const update = (items = [], inbox) => Array.from(tracker.update(items, order, nodes, inbox));
+  return { ...helpers, tracker, pending, add, update, reorder(keys) { order = keys; } };
+}
+
+test('first local echo is eligible immediately and survives a delayed durable row', () => {
+  const { pending, add, update } = messageScenario();
+  add('old', 'baseline');
+  assert.deepEqual(update([pending('baseline')]), []);
+  const local = pending('local');
+  const [first] = update([local]);
+  assert.ok(first, 'the very first local echo needs an entrance before a durable row exists');
+  assert.equal(first.echoIndex, 0);
+  assert.equal(first.echoCount, 1);
+  add('remote', 'unrelated');
+  assert.equal(update([local])[0], first);
+  add('mine', 'local');
+  const [admitted] = update();
+  assert.equal(admitted, first);
+  assert.equal(admitted.key, 'mine');
+});
+
+test('match both arrival orders and transient local receipts without guessing from matching text', () => {
+  const { tracker, pending, add, update } = messageScenario();
+  add('remote', 'another-client');
+  add('early', 'early-id');
+  assert.deepEqual(update(), []);
+  add('same', 'same-id');
+  const targets = update([pending('same-id'), pending('early-id'), pending('echo')]);
+  assert.deepEqual(targets.map(item => item.key), ['same', 'early', undefined]);
+  assert.equal(targets[2].echoIndex, 0);
+  assert.equal(targets[2].echoCount, 1);
+  tracker.remember([pending('brief')]);
+  add('late', 'brief');
+  assert.ok(update().some(item => item.key === 'late'));
+});
+
+/** A host queue or pending steering row. Contents may change without changing the request id. */
+function inboxRow(rpcId, text = 'same text', kind = 'user') {
+  return { id: `row-${rpcId}`, source: { kind, rpcId }, content: [{ type: 'text', text }] };
+}
+
+test('queued text waits through edits and queue removal, then enters only on its matching chat row', () => {
+  const { pending, tracker, add, update } = messageScenario();
+  const items = ['first', 'deleted', 'second'].map(id => pending(id, 'queued'));
+  assert.deepEqual(update(items), []);
+  const queue = { 'next-turn': [inboxRow('first'), inboxRow('deleted'), inboxRow('second')] };
+  assert.deepEqual(update([], queue), []);
+  tracker.discardWaiting();
+  assert.deepEqual(update([], { 'next-turn': [inboxRow('first', 'edited'), inboxRow('second')] }), []);
+  assert.deepEqual(update([], { 'next-turn': [] }), [], 'leaving the queue is not enough');
+  add('foreign', 'other-client');
+  add('first-row', 'first');
+  const [first] = update();
+  assert.equal(first?.key, 'first-row');
+  tracker.finish(first);
+  add('second-row', 'second');
+  const [second] = update();
+  assert.equal(second?.key, 'second-row');
+  tracker.finish(second);
+  assert.deepEqual(update(items), [], 'stale receipts cannot replay or revive deleted rows');
+});
+
+test('automatic dequeue retains a claimed local request across a remount and the next turn opening', () => {
+  const memory = new Map();
+  const first = messageScenario(memory);
+  const inbox = { 'next-turn': [inboxRow('mine')] };
+  assert.deepEqual(first.update([first.pending('mine', 'queued')], inbox), []);
+  assert.deepEqual(first.update([], inbox), []);
+  assert.deepEqual(first.update([], { 'next-turn': [] }), [], 'a claim alone cannot start the animation');
+  first.tracker.clear();
+  const next = messageScenario(memory, { 'next-turn': [] });
+  next.add('process', undefined, 'turn-process');
+  assert.deepEqual(next.update(), []);
+  next.add('incoming', 'mine');
+  next.reorder(['history', 'incoming', 'process']);
+  const [item] = next.update();
+  assert.equal(item?.key, 'incoming');
+  assert.equal(item.automatic, true);
+  next.tracker.finish(item);
+  assert.deepEqual(next.update(), []);
+
+  const batch = messageScenario();
+  const initial = [batch.pending('mine', 'queued'), batch.pending('other', 'queued')];
+  batch.update(initial, { 'next-turn': [inboxRow('mine'), inboxRow('other')] });
+  batch.add('auto', 'mine');
+  batch.add('unrelated', 'other', 'user', 'user', 'different-id');
+  batch.reorder(['auto', 'unrelated']);
+  assert.deepEqual(batch.update().map(entry => entry.key), ['auto'], 'accept only exact claimed identities on window replacement');
+});
+
+test('automatic arrival waits for the previous turn to fold and for enough space above the composer', () => {
+  const { pending, update, add, isMessageVisible, readyForArrival } = messageScenario();
+  update([pending('q', 'queued')]);
+  add('row', 'q');
+  const [entry] = update();
+  const viewport = { top: 50, bottom: 780 };
+  const box = top => ({ top, bottom: top + 42, width: 120, height: 42 });
+  for (const top of [651, 649, 626, 617]) {
+    assert.equal(isMessageVisible(box(top), viewport, 650, entry.automatic), false, `premature start at ${top}`);
+  }
+  assert.equal(isMessageVisible(box(649), viewport, 650, false), true, 'manual steering keeps its original trigger');
+  assert.equal(isMessageVisible({ top: -100, bottom: 690, width: 120, height: 790 }, viewport, 650, true), true);
+  assert.equal(readyForArrival(entry, box(591), viewport, 650, true, true), false, 'host fold is still active');
+  assert.equal(readyForArrival(entry, box(591), viewport, 650, false, false), false, 'wait for the host layout frame');
+  assert.equal(readyForArrival(entry, box(566), viewport, 650, false, true), false, 'layout still moving');
+  assert.equal(readyForArrival(entry, box(566), viewport, 650, false, true), true);
+  assert.equal(readyForArrival({ automatic: false }, box(566), viewport, 650, true, false), true, 'direct and steering paths do not wait');
+});
+
+test('queue steering starts on the first host bubble and transfers its clock exactly once', () => {
+  const { pending, tracker, add, update, presentMessageArrival } = messageScenario();
+  tracker.remember([pending('steered', 'queued')]);
+  const host = { 'next-step': [inboxRow('steered')] };
+  const [entry] = update([], host);
+  assert.equal(entry?.echoGroup, 'steering');
+  assert.equal(entry.automatic, false, 'manual steering must not use the auto-dequeue hold');
+  assert.equal(entry.echoIndex, 0);
+  assert.equal(entry.echoCount, 1);
+  const finish = () => tracker.finish(entry);
+  const echo = { animate: () => ({ effect: { target: echo }, currentTime: 110, cancel() {} }) };
+  assert.equal(presentMessageArrival(entry, echo, true, finish), true);
+  assert.deepEqual(update(), [], 'a claim may temporarily remove the pending row');
+  add('steered-row', 'steered', 'steering');
+  const [durable] = update([], host);
+  assert.equal(durable, entry);
+  assert.equal(durable.key, 'steered-row');
+  const target = { animate: () => assert.fail('a handoff must not replay') };
+  presentMessageArrival(durable, target, true, finish);
+  assert.equal(durable.animation.effect.target, target);
+  assert.equal(durable.animation.currentTime, 110);
+  durable.animation.onfinish();
+  assert.deepEqual(update([], host), [], 'late inbox projection must not replay');
+});
+
+test('batch steering uses host row order and keeps unrelated steering and attachments in their own seats', () => {
+  const { pending, tracker, update, add } = messageScenario();
+  const local = pending('local-steer', 'steering');
+  const batch = [pending('a', 'queued'), pending('b', 'queued'), pending('file', 'queued', '')];
+  assert.deepEqual(update(batch), []);
+  const inbox = { 'next-step': [inboxRow('notice', '', 'agent'), inboxRow('foreign'), inboxRow('local-steer'),
+    inboxRow('b'), inboxRow('file', ''), inboxRow('a')] };
+  const targets = update([local], inbox);
+  assert.deepEqual(targets.map(item => [item.requestId, item.echoGroup, item.echoIndex, item.echoCount]),
+    [['a', 'steering', 3, 4], ['b', 'steering', 1, 4]]);
+  targets.forEach(tracker.finish);
+  add('first', 'b', 'steering');
+  add('second', 'a', 'steering');
+  assert.deepEqual(update(), [], 'no repeat after the pending bubbles have already finished');
+});
+
+test('a queued request can arrive directly as a steering node before its local receipt', () => {
+  const { pending, add, update } = messageScenario();
+  add('promoted', 'q', 'steering');
+  assert.deepEqual(update(), []);
+  const [promoted] = update([pending('q', 'queued')]);
+  assert.equal(promoted?.key, 'promoted');
+  assert.equal(promoted.automatic, false);
+});
+
+test('preserve only known local queue ids still waiting when returning to this session', () => {
+  const saved = new Map();
+  const first = messageScenario(saved);
+  const queued = [first.pending('kept', 'queued'), first.pending('gone', 'queued')];
+  first.update(queued);
+  first.tracker.clear();
+  const inbox = { 'next-turn': [inboxRow('kept'), inboxRow('foreign')] };
+  const next = messageScenario(saved, inbox);
+  assert.deepEqual(next.update([], inbox), []);
+  for (const id of ['gone', 'kept', 'foreign']) next.add(`${id}-row`, id);
+  assert.deepEqual(next.update().map(item => item.key), ['kept-row']);
+
+  // A request delivered while away is already history when the conversation opens.
+  const delivered = new Map([['mine', inboxRow('mine').id]]);
+  const reopened = messageScenario(delivered, { 'next-turn': [] }, [], [['visible', 'mine']]);
+  assert.deepEqual(reopened.update(), []);
+  reopened.reorder(['history']);
+  assert.deepEqual(reopened.update(), []);
+  reopened.reorder(['history', 'visible']);
+  assert.deepEqual(reopened.update(), [], 'loading the same history again must not replay the bubble');
+  assert.equal(delivered.has('mine'), false);
+
+  // A local receipt can still be the only proof of a queued item when the composer remounts.
+  const pending = [first.pending('just-sent', 'queued')];
+  const early = messageScenario(new Map(), undefined, pending);
+  assert.deepEqual(early.update(pending), []);
+  early.add('first-visible', 'just-sent');
+  assert.deepEqual(early.update().map(item => item.key), ['first-visible']);
+  const visible = { 'next-step': [inboxRow('just-sent')] };
+  const inChat = messageScenario(new Map(), visible, pending);
+  assert.deepEqual(inChat.update(pending, visible), [], 'an existing steering bubble is not a new arrival');
+  inChat.add('already-displayed', 'just-sent', 'steering');
+  assert.deepEqual(inChat.update(), []);
+});
+
+test('protect a live queue identity under cache pressure while other arrivals are cancelled', () => {
+  for (const claimGap of [false, true]) {
+    const { pending, tracker, add, update } = messageScenario();
+    const inbox = { 'next-turn': [inboxRow('waiting')] };
+    update([pending('waiting', 'queued')], inbox);
+    update(Array.from({ length: 300 }, (_, i) => pending(`other-${i}`, 'steering')), inbox);
+    tracker.discardWaiting();
+    if (claimGap) assert.deepEqual(update([], { 'next-turn': [] }), []);
+    add('arrived', 'waiting');
+    assert.equal(update()[0]?.key, 'arrived', `claim gap: ${claimGap}`);
+  }
+
+  // Deleted requests look like claims until the corresponding chat row arrives.
+  const saved = new Map();
+  const batch = messageScenario(saved);
+  const ids = Array.from({ length: 300 }, (_, i) => `deleted-${i}`);
+  batch.update(ids.map(id => batch.pending(id, 'queued')), { 'next-turn': ids.map(id => inboxRow(id)) });
+  batch.update([], { 'next-turn': [] });
+  assert.ok(saved.size <= 256, 'removed queue entries must remain bounded');
+});
+
+test('exclude history, standalone steering, attachments, foreign sources and replayed local requests', () => {
+  const { tracker, pending, add, update, reorder } = messageScenario();
+  const items = [pending('steer', 'steering'), pending('file', 'transcript', '')];
+  assert.deepEqual(update(items), []);
+  add('steer-row', 'steer', 'steering');
+  add('file-row', 'file');
+  add('other-row', 'other', 'user', 'agent');
+  assert.deepEqual(update(), []);
+  const [arrival] = update([pending('one')]);
+  tracker.finish(arrival);
+  add('one-row', 'one');
+  assert.deepEqual(update([pending('one')]), []);
+  const [reset] = update([pending('replacement')]);
+  let cancelled = false;
+  reset.animation = { cancel() { cancelled = true; } };
+  reorder(['different-history']);
+  add('replacement-row', 'replacement');
+  assert.deepEqual(update([pending('replacement')]), []);
+  assert.equal(cancelled, true);
+  assert.deepEqual(update(), []);
+});
+
+test('a user message can precede an existing process row while older history loads', () => {
+  const { pending, add, update, reorder } = messageScenario();
+  add('process', undefined, 'turn-process');
+  const [echo] = update([pending('input')]);
+  const animation = { cancel() { assert.fail('the same turn is still mounted'); } };
+  echo.animation = animation;
+  add('user-row', 'input');
+  add('old-row', 'remote');
+  reorder(['old-row', 'history', 'user-row', 'process']);
+  const targets = update();
+  assert.equal(targets.length, 1);
+  assert.equal(targets[0], echo);
+  assert.equal(targets[0].key, 'user-row');
+  assert.equal(targets[0].animation, animation);
+});
+
+test('echo positions include attachment-only rows and exclude admitted, queued and steering requests', () => {
+  const { pending, update, add } = messageScenario();
+  const active = Array.from({ length: 300 }, (_, index) => pending(`request-${index}`));
+  const items = [pending('attachment', 'transcript', ''), pending('busy', 'queued'), pending('steer', 'steering'), ...active];
+  const targets = update(items);
+  assert.equal(targets.length, 300);
+  assert.equal(targets[0].echoIndex, 1);
+  assert.equal(targets.at(-1).echoCount, 301);
+  add('confirmed', 'request-0');
+  const moved = update(items);
+  assert.equal(moved[0], targets[0]);
+  assert.equal(moved[0].key, 'confirmed');
+  assert.equal(moved[1].echoIndex, 1);
+  assert.equal(moved[1].echoCount, 300);
+});
+
+test('the first visible bubble starts once and the same animation follows a replaced element', () => {
+  const { pending, update, add, tracker, presentMessageArrival, isMessageVisible } = messageScenario();
+  const [entry] = update([pending('local')]);
+  const viewport = { top: 50, bottom: 750 };
+  const box = { width: 40, height: 42, top: 670, bottom: 712 };
+  assert.equal(isMessageVisible(box, viewport, 650), false, 'composer covers the new row');
+  assert.equal(isMessageVisible({ ...box, top: 10, bottom: 50 }, viewport, 650), false);
+  assert.equal(isMessageVisible({ ...box, width: 0 }, viewport, 740), false);
+  assert.equal(isMessageVisible(box, viewport, 720), true);
+  const calls = [];
+  const echo = { animate(frames, options) {
+    calls.push({ frames, options });
+    return { effect: { target: echo }, currentTime: 0, cancel() {} };
+  } };
+  const finish = () => tracker.finish(entry);
+  assert.equal(presentMessageArrival(entry, null, false, finish), false);
+  assert.equal(presentMessageArrival(entry, echo, false, finish), false);
+  assert.equal(calls.length, 0);
+  assert.equal(presentMessageArrival(entry, echo, true, finish), true);
+  const { frames, options } = calls[0];
+  assert.equal(options.duration, 320);
+  assert.match(frames[0].transform, /translateY\(24px\) scale\(0\.985\)/);
+  assert.equal(frames[0].opacity, 0.15);
+  assert.equal(frames.at(-1).opacity, 1);
+  const running = entry.animation;
+  running.currentTime = 87;
+  add('final', 'local');
+  const [handoff] = update();
+  const durable = { animate() { assert.fail('handoff must never restart an existing animation'); } };
+  assert.equal(presentMessageArrival(handoff, durable, true, finish), true);
+  assert.equal(running.effect.target, durable);
+  assert.equal(running.currentTime, 87);
+  assert.equal(calls.length, 1);
+  running.onfinish();
+  assert.deepEqual(update(), []);
+});
+
+test('arrival targets only the main conversation and leaves scrolling, content and selection to DSH', () => {
+  const source = readText('client.js');
+  const arrival = source.slice(source.indexOf('    function createMessageMotionTracker('), source.indexOf('    function createSettingsRow('));
+  assert.match(arrival, /data-conversation-variant'\) !== 'main'/);
+  assert.match(arrival, /data-conversation-session'\) !== sessionId/);
+  assert.match(arrival, /\[data-submission-echo\]:not\(\[data-pending-steering\]\)/);
+  assert.match(arrival, /\[data-pending-steering\]:not\(\[data-submission-echo\]\)/);
+  assert.match(arrival, /useProjection\('inbox'\)/);
+  assert.doesNotMatch(arrival, /updateQueue\(|\.steer\(|\.prompt\(|conversation\.input\.dock/);
+  assert.match(arrival, /data-chat-node-key/);
+  assert.match(arrival, /attributeFilter: \['data-input-fold'/, 'wake a waiting row when the native fold settles');
+  assert.match(arrival, /readyForArrival\(entry, bubble\.getBoundingClientRect\(\), viewport, composerTop, folding, atFrame\)/);
+  assert.match(arrival, /data-message-bubble/);
+  assert.match(arrival, /cancelAnimationFrame/);
+  assert.match(arrival, /\.disconnect\(\)/);
+  assert.doesNotMatch(arrival, /scrollTop\s*=|\.scrollTo\(|\.scrollIntoView\(|\.setAttribute\(|\.style\.|\.textContent|\.innerHTML|cloneNode\(|getAnimations\(/);
+});
+
+/** Load coordinate and movement math without constructing DOM or a preview surface. */
+function loadCaretMotionHelpers() {
+  const source = readText('client.js');
+  const start = source.indexOf('    function mapCaretGeometry(');
+  const end = source.indexOf('    /** Styles owned by the additive overlay', start);
+  assert.ok(start > 0 && end > start);
+  return vm.runInNewContext(`${source.slice(start, end)}\n({ mapCaretGeometry, createCaretFrameQueue, createFocusCaretRange, readCaretRangeRect, CARET_MOTION_MS, isEmptyComposer })`);
+}
+
+test('caret range follows Selection.focus for collapsed and active non-collapsed selections', () => {
+  const { createFocusCaretRange } = loadCaretMotionHelpers();
+  const editorNode = {};
+  const focusNode = { nodeType: 3, parentElement: editorNode };
+  const editor = { contains: node => node === focusNode || node === editorNode };
+  const selection = Object.freeze({ rangeCount: 1, isCollapsed: false, focusNode, focusOffset: 2 });
+  const created = {
+    setStart(node, offset) { this.startNode = node; this.startOffset = offset; },
+    collapse(value) { this.collapsed = value; },
+  };
+  const doc = { createRange: () => created };
+  const range = createFocusCaretRange(selection, editor, doc);
+  assert.equal(range.startNode, focusNode);
+  assert.equal(range.startOffset, 2);
+  assert.equal(range.collapsed, true);
+  assert.equal(selection.isCollapsed, false);
+  assert.equal(createFocusCaretRange({ ...selection, focusNode: {} }, editor, doc), null);
+});
+
+test('only a genuinely empty composer uses the native caret while keeping the first slide anchored', () => {
+  const { isEmptyComposer } = loadCaretMotionHelpers();
+  const br = { nodeType: 1, tagName: 'BR' };
+  const paragraph = (...childNodes) => ({ nodeType: 1, tagName: 'P', childNodes });
+  const editor = (...childNodes) => ({ childNodes });
+  for (const blank of [editor(), editor(br), editor(paragraph()), editor(paragraph(br)),
+    editor(paragraph({ nodeType: 3, data: '' }))]) {
+    assert.equal(isEmptyComposer(blank), true);
+  }
+  for (const populated of [editor(paragraph(br), paragraph(br)), editor(paragraph(br, br)),
+    editor(paragraph({ nodeType: 3, data: ' ' })), editor(paragraph({ nodeType: 3, data: '中' })),
+    editor(paragraph({ nodeType: 1, tagName: 'SPAN' }))]) {
+    assert.equal(isEmptyComposer(populated), false);
+  }
+  const source = readText('client.js');
+  const paint = source.slice(source.indexOf('    function paint(duration, restart)'), source.indexOf('    function attachFocused()'));
+  assert.match(paint, /isEmptyComposer\(editor\)/);
+  assert.match(paint, /caret\.style\.transform[\s\S]*if \(native\) \{[\s\S]*clearVisual\(geometry\)\s+return[\s\S]*layer\.setAttribute\('data-active'/);
+  assert.match(source, /function clearVisual\(anchor = null\)[\s\S]*?removeAttribute\('data-active'\)[\s\S]*?previous = anchor\s+stopBlink\(\)/);
+});
+
+test('caret range geometry handles empty paragraphs and explicit line breaks', () => {
+  const { readCaretRangeRect } = loadCaretMotionHelpers();
+  const editor = { contains: node => node === paragraph };
+  const br = { nodeType: 1, tagName: 'BR', getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0, height: 0 }) };
+  const paragraph = {
+    nodeType: 1, tagName: 'P', childNodes: [br], parentElement: editor,
+    getBoundingClientRect: () => ({ left: 12, right: 300, top: 20, bottom: 68, height: 48 }),
+  };
+  const view = { getComputedStyle: () => ({ lineHeight: '24px', fontSize: '14px', direction: 'ltr' }) };
+  const emptyRange = { getClientRects: () => [], getBoundingClientRect: () => ({ left: 0, right: 0, top: 0, bottom: 0, height: 0 }) };
+  const beforeBreak = readCaretRangeRect(emptyRange, { focusNode: paragraph, focusOffset: 0 }, editor, view, false);
+  const afterBreak = readCaretRangeRect(emptyRange, { focusNode: paragraph, focusOffset: 1 }, editor, view, false);
+  assert.deepEqual({ ...beforeBreak }, { left: 12, right: 12, top: 23, bottom: 40, height: 17 });
+  assert.deepEqual({ ...afterBreak }, { left: 12, right: 12, top: 47, bottom: 64, height: 17 });
+  assert.equal(afterBreak.top - beforeBreak.top, 24, 'line spacing stays independent of caret height');
+  const selection = { focusNode: paragraph, focusOffset: 0 };
+  const fromScreenshot = { left: 55, right: 55, top: 39, bottom: 63, height: 24 };
+  const direct = { getClientRects: () => [fromScreenshot] };
+  const blank = readCaretRangeRect(direct, selection, editor, view, false);
+  assert.deepEqual({ ...blank }, { left: 55, right: 55, top: 42, bottom: 59, height: 17 });
+  const root = { nodeType: 1, childNodes: [paragraph] };
+  const atRoot = readCaretRangeRect(direct, { focusNode: root, focusOffset: 0 }, root, view, false);
+  assert.deepEqual({ ...atRoot }, { ...blank }, 'the root and its only empty paragraph share the first-letter anchor');
+  const actualGlyph = { ...fromScreenshot, top: 42, bottom: 61, height: 19 };
+  assert.equal(readCaretRangeRect({ getClientRects: () => [actualGlyph] },
+    { focusNode: { nodeType: 3, data: '中' }, focusOffset: 1 }, editor, view, false), actualGlyph);
+  const large = { getComputedStyle: () => ({ lineHeight: '26px', fontSize: '16px', direction: 'rtl' }) };
+  const largeLine = readCaretRangeRect(emptyRange, selection, editor, large, false);
+  assert.deepEqual({ ...largeLine }, { left: 300, right: 300, top: 23, bottom: 42, height: 19 });
+  const scaled = readCaretRangeRect(emptyRange, selection, editor, view, false, 2);
+  assert.deepEqual({ ...scaled }, { left: 12, right: 12, top: 26, bottom: 60, height: 34 });
+  assert.equal(readCaretRangeRect(emptyRange, { focusNode: {}, focusOffset: 0 }, editor, view, false), null);
+});
+
+test('caret text-edge fallback follows bidi direction and rejects ambiguous mixed runs', () => {
+  const { readCaretRangeRect } = loadCaretMotionHelpers();
+  const zeroRect = { left: 0, right: 0, top: 0, bottom: 0, height: 0 };
+  const collapsed = { getClientRects: () => [], getBoundingClientRect: () => zeroRect };
+  const measure = (text, boxes, focusOffset = 1) => {
+    let startOffset = 0;
+    const doc = {
+      createRange: () => ({
+        setStart(_node, offset) { startOffset = offset; },
+        setEnd() {},
+        getClientRects: () => boxes.has(startOffset) ? [boxes.get(startOffset)] : [],
+        getBoundingClientRect: () => zeroRect,
+      }),
+    };
+    const editor = { ownerDocument: doc };
+    const paragraph = { nodeType: 1, tagName: 'P', parentElement: editor, childNodes: [], textContent: text };
+    const focusNode = { nodeType: 3, data: text, textContent: text, parentElement: paragraph };
+    return readCaretRangeRect(collapsed, { focusNode, focusOffset }, editor, {}, false);
+  };
+  const glyph = (left, right) => ({ left, right, top: 20, bottom: 44, height: 24 });
+  const ltr = measure('ab', new Map([[0, glyph(10, 20)], [1, glyph(20, 30)]]));
+  const rtl = measure('אב', new Map([[0, glyph(30, 40)], [1, glyph(20, 30)]]));
+  const mixed = measure('אa', new Map([[0, glyph(30, 40)], [1, glyph(20, 30)]]));
+  const arabicNumberAtEnd = measure('a٠', new Map([[1, glyph(20, 30)]]), 2);
+  const arabicNumberAtStart = measure('٠a', new Map([[0, glyph(10, 20)]]), 0);
+  assert.equal(ltr.left, 20);
+  assert.equal(rtl.left, 30);
+  assert.equal(mixed, null);
+  assert.equal(arabicNumberAtEnd, null);
+  assert.equal(arabicNumberAtStart, null);
+});
+
+test('caret geometry maps browser zoom and rejects clipped or ambiguous collapsed rectangles', () => {
+  const { mapCaretGeometry } = loadCaretMotionHelpers();
+  const clip = { left: 100, top: 50, right: 600, bottom: 300 };
+  const layer = { left: 80, top: 40, width: 600, height: 280 };
+  const rect = { left: 120, right: 120, top: 60, bottom: 84, height: 24 };
+  const normal = mapCaretGeometry(rect, clip, layer, 600, 280);
+  assert.equal(normal.x, 40);
+  assert.equal(normal.y, 20);
+  assert.equal(normal.height, 24);
+  const scaled = mapCaretGeometry(rect, clip, layer, 300, 140);
+  assert.equal(scaled.x, 20);
+  assert.equal(scaled.y, 10);
+  assert.equal(scaled.height, 12);
+  for (const patch of [
+    { left: 99, right: 99 },
+    { left: 601, right: 601 },
+    { top: 49 },
+    { bottom: 301 },
+    { right: 130 },
+    { height: 0 },
+    { left: NaN },
+    { bottom: 60 },
+  ]) {
+    assert.equal(mapCaretGeometry({ ...rect, ...patch }, clip, layer, 600, 280), null);
+  }
+  assert.equal(mapCaretGeometry(rect, clip, layer, 0, 280), null);
+  assert.equal(mapCaretGeometry(rect, { ...clip, bottom: 50 }, layer, 600, 280), null);
+  assert.equal(mapCaretGeometry(rect, clip, { ...layer, width: 0 }, 600, 280), null);
+});
+
+test('caret smoothly retargets at the demo cadence for typing, selection, IME and line wraps', () => {
+  const { createCaretFrameQueue } = loadCaretMotionHelpers();
+  const source = readText('client.js');
+  const queued = new Map();
+  const paints = [];
+  let id = 0;
+  const clock = {
+    requestAnimationFrame(fn) { queued.set(++id, fn); return id; },
+    cancelAnimationFrame(key) { queued.delete(key); },
+  };
+  const frames = createCaretFrameQueue(clock, (...args) => paints.push(args));
+  const tick = () => {
+    assert.equal(queued.size, 1);
+    const [[key, fn]] = queued;
+    queued.delete(key);
+    fn();
+    return paints.at(-1);
+  };
+  frames.schedule(true);
+  assert.deepEqual(tick(), [0, false], 'first placement');
+  for (let i = 0; i < 4; ++i) {
+    frames.schedule(false, true);
+    frames.schedule();
+    assert.deepEqual(tick(), [140, true], 'a layout notification cannot shorten the slide');
+  }
+  frames.schedule(false, true, true);
+  assert.deepEqual(tick(), [140, true], 'composition end');
+  assert.deepEqual(tick(), [140, false], 'recheck final IME position');
+  frames.schedule(false, true);
+  frames.schedule(true, false, true);
+  assert.deepEqual(tick(), [0, true], 'scroll wins over movement in the same frame');
+  frames.cancel();
+  assert.equal(queued.size, 0);
+  frames.schedule(false, true, true);
+  tick();
+  frames.cancel();
+  assert.equal(queued.size, 0, 'blur cancels the composition settling frame');
+  frames.schedule();
+  assert.deepEqual(tick(), [140, false], 'new focus cannot inherit stale hints');
+  assert.equal(queued.size, 0);
+  assert.match(source, /transition-timing-function: cubic-bezier\(\.33, 1, \.68, 1\)/);
+  assert.doesNotMatch(source, /typingFast|typingSlow|gap <= 65/);
+});
+
+test('caret overlay follows IME and selection focus while preserving native fallback', () => {
+  const source = readText('client.js');
+  const start = source.indexOf('    const COMPOSER_CARET_CSS');
+  const end = source.indexOf('    /** Track new local transcript requests', start);
+  assert.ok(start > 0 && end > start);
+  const caret = source.slice(start, end);
+  assert.match(caret, /prefers-reduced-motion: no-preference/);
+  assert.match(caret, /:has\(\[data-ag-caret-layer\]\[data-active\]\)/);
+  assert.match(caret, /:not\(\[data-composer-chip-selected\]\)\s*\{/);
+  const caretStyles = caret.slice(caret.indexOf('const COMPOSER_CARET_CSS'), caret.indexOf('function installComposerCaret'));
+  const measurement = caret.slice(caret.indexOf('function measure'), caret.indexOf('function startBlink'));
+  assert.doesNotMatch(caretStyles, /data-composer-composing/);
+  assert.doesNotMatch(measurement, /data-composer-composing|\| composing/);
+  assert.match(caret, /createFocusCaretRange\(selection, editor, doc\)/);
+  assert.match(caret, /readCaretRangeRect\(range, selection, editor, view, endKeyed, scaleY\)/);
+  assert.match(caret, /const range = createFocusCaretRange/);
+  assert.match(caret, /'selectionchange', slide/);
+  assert.match(caret, /'input', 'paste', 'compositionstart', 'compositionupdate'/);
+  assert.match(caret, /'compositionend'[\s\S]*frames\.schedule\(false, true, true\)/);
+  assert.match(caret, /pointerDown && !selection\?\.isCollapsed/);
+  assert.match(caret, /previous && !native \? duration : 0/);
+  assert.match(caret, /!view\.requestAnimationFrame/, 'guard browsers without frame scheduling');
+  assert.doesNotMatch(caret, /geometry\.resize|view\.requestAnimationFrame\s*\(/, 'schedule frames only via the cancellable queue');
+  assert.match(caret, /content\.getAttribute\('data-conversation-session'\) !== sessionId/);
+  assert.match(caret, /nativeBar\?\.getAttribute\('data-plugin'\) !== '@deepseek-ai\/dsh-client-ui-conversation'/);
+  assert.match(caret, /key: props\.sessionId/);
+  assert.match(caret, /props\.useTheme\(snapshot => snapshot\.active\)/);
+  assert.match(caret, /\}, \[sessionId, theme\]\)/);
+  assert.match(caret, /base\.abort\(\)/);
+  assert.match(caret, /mutationObserver\?\.disconnect\(\)/);
+  assert.match(caret, /resizeObserver\?\.disconnect\(\)/);
+  assert.match(caret, /frames\.cancel\(\)/);
+  assert.match(caret, /blink\.cancel\(\)/);
+  assert.match(caret, /duration: 1000, delay: 450, iterations: Infinity, easing: 'steps\(2, end\)'/);
+  assert.doesNotMatch(caret, /getAnimations\(|setInterval\(|cloneNode\(|document\.body|editor\.style|editor\.setAttribute/);
+});
+
+test('saved preferences from earlier versions receive motion defaults while explicit choices persist', () => {
+  const source = readText('client.js');
+  const defaultsStart = source.indexOf('    const DEFAULT_PREFS =');
+  const defaultsEnd = source.indexOf('    const LOCALE_EN', defaultsStart);
+  const readerStart = source.indexOf('    function readStoredPrefs()');
+  const readerEnd = source.indexOf('    function writeStoredPrefs(', readerStart);
+  assert.ok(defaultsStart > 0 && defaultsEnd > defaultsStart && readerStart > 0 && readerEnd > readerStart);
+  const script = `${source.slice(defaultsStart, defaultsEnd)}\nconst STORAGE_KEY = 'test-prefs';\n${source.slice(readerStart, readerEnd)}\nreadStoredPrefs()`;
+  for (const raw of [null, '{"cleanBrand":false}', '{"messageMotion":"invalid"}', '{malformed']) {
+    const prefs = vm.runInNewContext(script, { window: { localStorage: { getItem: () => raw } } });
+    assert.equal(prefs.motionEnabled, true);
+    assert.equal(prefs.messageMotion, true);
+    assert.equal(prefs.smoothCaret, false);
+    if (raw === '{"cleanBrand":false}') assert.equal(prefs.cleanBrand, false);
+  }
+  const chosen = vm.runInNewContext(script, {
+    window: { localStorage: { getItem: () => '{"motionEnabled":false,"messageMotion":false,"smoothCaret":true}' } },
+  });
+  assert.equal(chosen.motionEnabled, false);
+  assert.equal(chosen.messageMotion, false);
+  assert.equal(chosen.smoothCaret, true);
 });

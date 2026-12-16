@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-antigravity-theme',
   factory(require) {
     const React = require('react');
-    const { createElement: h, useEffect, useId, useState } = React;
+    const { createElement: h, useEffect, useId, useLayoutEffect, useRef, useState } = React;
 
     const PACKAGE_ID = 'dsh-antigravity-theme';
     const LOCALE_NS = 'antigravity-theme';
@@ -22,6 +22,9 @@ window.__ModuleLoader__.load({
     const CORE_RIGHTBAR_DEFAULT_RATIO = 0.45;
     const SIDEBAR_TIGHT_ATTR = 'data-ag-sidebar-tight';
     const STYLE_ATTR = 'data-dsh-antigravity-theme';
+    const MESSAGE_ARRIVAL_DURATION_MS = 320;
+    const MESSAGE_RISE_PX = 24;
+    const MESSAGE_ID_CACHE_SIZE = 256;
     const SVG_NS = 'http://www.w3.org/2000/svg';
 
     const DEFAULT_PREFS = Object.freeze({
@@ -37,6 +40,9 @@ window.__ModuleLoader__.load({
       antigravityMarkdown: true,
       dotRail: true,
       monoSend: true,
+      motionEnabled: true,
+      messageMotion: true,
+      smoothCaret: false,
     });
 
     const LOCALE_EN = Object.freeze({
@@ -55,7 +61,7 @@ window.__ModuleLoader__.load({
       antigravityComposerTitle: 'Antigravity composer layout',
       antigravityComposerDesc: 'Place model selection on the left and permission mode on the right, compact image attachment strips, and dock the welcome composer in a four-sided tray.',
       modelBrandIconsTitle: 'Model vendor icons',
-      modelBrandIconsDesc: 'Automatically display official vendor icons (DeepSeek, GPT, Claude, Gemini, Qwen, GLM, Kimi, Grok, etc.) by model ID in the composer and model menu.',
+      modelBrandIconsDesc: 'Show vendor icons in the native model button, current menu value and model list without replacing labels. Turn off if another plugin also adds icons.',
       antigravityIconsTitle: 'Antigravity sidebar & toolbar icons',
       antigravityIconsDesc: 'Replace default sidebar and toolbar glyphs (+, plugins grid, folders, view switcher, sidebar toggle, settings) with Antigravity-style icons.',
       antigravityFontsTitle: 'Antigravity offline fonts (Inter & JetBrains Mono)',
@@ -66,6 +72,14 @@ window.__ModuleLoader__.load({
       dotRailDesc: 'Style the left turn rail as minimalist dots matching Antigravity.',
       monoSendTitle: 'Antigravity send & red stop controls',
       monoSendDesc: 'Use Antigravity monochrome send button with compact rounded arrow, clear disabled tint, and coral-red stop control during active runs.',
+      motionTitle: 'Conversation motion (Experimental)',
+      motionDesc: 'The message and caret effects are experimental and respect the system reduced-motion preference.',
+      motionEnabledTitle: 'Enable conversation motion (Experimental)',
+      motionEnabledDesc: 'Use the effects below when system settings allow motion.',
+      messageMotionTitle: 'Local message arrival (Experimental)',
+      messageMotionDesc: 'New local text bubbles rise 24px and fade in over 320ms. Queued messages stay still until they appear in chat, whether sent automatically or steered from the queue. Each bubble animates once.',
+      smoothCaretTitle: 'Smooth composer caret (Experimental)',
+      smoothCaretDesc: 'The caret glides toward each new position over 140ms as you type, compose with an IME or move across lines. Uncertain positions use the native caret.',
       resetLabel: 'Reset defaults',
     });
 
@@ -85,7 +99,7 @@ window.__ModuleLoader__.load({
       antigravityComposerTitle: 'Antigravity 输入框布局',
       antigravityComposerDesc: '模型选择置左、权限选择置右，精简图片附件预览条并加分隔线，新会话页输入框采用四边嵌套灰框。',
       modelBrandIconsTitle: '模型厂商图标',
-      modelBrandIconsDesc: '按模型 ID 自动在左下角模型选择与下拉列表中显示 DeepSeek、GPT、Claude、Gemini、Qwen、GLM、Kimi 等官方矢量图标。',
+      modelBrandIconsDesc: '在原生模型按钮、菜单当前值和模型列表显示厂商图标，不替换标签。若其他插件也添加了图标，可关闭此项。',
       antigravityIconsTitle: 'Antigravity 侧边栏与工具栏图标',
       antigravityIconsDesc: '将新建会话（+）、插件网格、文件夹、视图切换、侧栏折叠与设置等图标替换为 Antigravity 风格。',
       antigravityFontsTitle: 'Antigravity 离线字体（Inter & JetBrains Mono）',
@@ -96,6 +110,14 @@ window.__ModuleLoader__.load({
       dotRailDesc: '将左侧轮次导航条渲染为 Antigravity 风格的极简竖向圆点。',
       monoSendTitle: 'Antigravity 发送与红色停止按钮',
       monoSendDesc: '输入框发送键采用黑白极简圆形与圆润紧凑箭头、浅灰禁用态，运行时切换为浅灰圆底珊瑚红停止键。',
+      motionTitle: '会话动效（实验性）',
+      motionDesc: '消息入场与平滑光标为实验性功能，并遵循系统减弱动态效果设置。',
+      motionEnabledTitle: '启用会话动效（实验性）',
+      motionEnabledDesc: '系统允许动态效果时启用下方项目。',
+      messageMotionTitle: '本地消息轻盈入场（实验性）',
+      messageMotionDesc: '本机新发的文本气泡在 320ms 内上浮 24px 并淡入。排队时保持静止，轮到发送或从队列插话时，气泡在聊天区首次出现才播放一次。',
+      smoothCaretTitle: '输入框平滑光标（实验性）',
+      smoothCaretDesc: '打字、输入法组词和跨行移动时，光标用 140ms 平滑滑向新位置。连续输入时自然跟随，位置无法可靠测量时显示原生光标。',
       resetLabel: '恢复默认',
     });
 
@@ -144,8 +166,8 @@ window.__ModuleLoader__.load({
     /**
      * Official Lobe-Icons square vendor marks (derived from MIT-licensed
      * @lobehub/icons). All dark-invisible #000 fills are normalized to
-     * currentColor and gradient IDs use __UID__ placeholders substituted per
-     * render via React.useId().
+     * currentColor. Each background is a separate SVG document; gradient ID
+     * placeholders are replaced using React.useId().
      */
     const MODEL_BRAND_ICONS = Object.freeze({
       "deepseek": {
@@ -446,6 +468,22 @@ window.__ModuleLoader__.load({
       '--dsw-specific-sidebar-nav-item-active-accent': { light: '#eaeaeE', dark: '#26262c' },
       '--dsw-specific-tip': { light: '#f4f4f6', dark: '#28282e' },
     });
+
+    // The native status dock follows the input card. Exclude nested conversations and the welcome tray.
+    const MAIN_COMPOSER_BAR = ":root[data-ag-theme='1'][data-ag-composer='1'] "
+      + "[data-conversation-content][data-conversation-variant='main'][data-content-phase='active'] "
+      + "[data-slot='conversation.composer.bar'][data-plugin='@deepseek-ai/dsh-client-ui-conversation']"
+      + ":not([data-conversation-variant='embedded'] *) > :has(> [data-composer-card] + [data-composer-dock])";
+
+    // The picker is a single seat. Its menu portal carries the same supplier marker.
+    const MODEL_OWNER = "[data-plugin='@deepseek-ai/dsh-client-ui-model-selection']";
+    const MODEL_SEAT = "[data-slot='conversation.input.model']";
+    const MODEL_BUTTON = `${MODEL_SEAT}${MODEL_OWNER} > div > button[aria-haspopup='menu']`;
+    const MODEL_MENU = `[data-document-portal]${MODEL_OWNER} > [data-model-menu]`;
+    const MODEL_LIST = `${MODEL_MENU}:not([class*='_settingsMenu']) > [class*='_groups']`;
+    const MODEL_ROW = `${MODEL_LIST} button[role='menuitemradio']`;
+    const MODEL_CELL = `${MODEL_MENU} > button[role='menuitem']`;
+    const MODEL_LABEL = `:is(${MODEL_BUTTON} > [class*='_triggerLabel'] > span, ${MODEL_CELL} > [class*='_cellValue'] > span, ${MODEL_ROW} > [class*='_optionCopy'] > [class*='_modelName'] > span)[data-provider-id][data-model-id]`;
 
     /**
      * Sculpted Antigravity-inspired skin stylesheet.
@@ -1392,6 +1430,15 @@ window.__ModuleLoader__.load({
   box-shadow: var(--ag-composer-hero-shadow-focus);
 }
 
+/* The card halo occupies the dock's 4px top padding. Split the remaining 4px evenly. */
+${MAIN_COMPOSER_BAR} {
+  padding-bottom: 2px;
+}
+
+${MAIN_COMPOSER_BAR} > [data-composer-dock] {
+  margin-top: 2px;
+}
+
 :root[data-ag-theme='1'] [data-composer-card] [data-composer-input] {
   min-height: 30px;
   padding: 4px 10px 0 15px;
@@ -1506,8 +1553,8 @@ window.__ModuleLoader__.load({
   order: 10;
 }
 
-:root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] > [class*='_row']:not(:has([class*='_trailingActive'])) [data-slot='conversation.input.model'] > :not([data-slot-item]),
-:root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] > [class*='_row']:not(:has([class*='_trailingActive'])) [data-slot='conversation.input.model'] > [data-slot-item] > * {
+:root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] > [class*='_row']:not(:has([class*='_trailingActive'])) ${MODEL_SEAT}${MODEL_OWNER} > :not([data-slot-item]),
+:root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] > [class*='_row']:not(:has([class*='_trailingActive'])) ${MODEL_SEAT} > [data-slot-item]${MODEL_OWNER} > * {
   order: 20;
 }
 
@@ -1560,8 +1607,8 @@ window.__ModuleLoader__.load({
   }
 }
 
-/* Inline model & permission triggers (keep right chevron room on native <select>) */
-:root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger'] {
+/* Keep right chevron room on native selects. The model seat is styled separately. */
+:root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger']:not(${MODEL_SEAT} button) {
   height: 28px;
   border-radius: 8px;
   padding-inline: 8px;
@@ -1571,7 +1618,7 @@ window.__ModuleLoader__.load({
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-:root[data-ag-theme='1'] [data-composer-card] select[class*='_select'] {
+:root[data-ag-theme='1'] [data-composer-card] select[class*='_select']:not(${MODEL_SEAT} select) {
   height: 28px;
   border-radius: 8px;
   padding: 0 20px 0 8px;
@@ -1582,8 +1629,8 @@ window.__ModuleLoader__.load({
 }
 
 @media (hover: hover) {
-  :root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger']:hover:not(:disabled),
-  :root[data-ag-theme='1'] [data-composer-card] select[class*='_select']:hover:not(:disabled) {
+  :root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger']:not(${MODEL_SEAT} button):hover:not(:disabled),
+  :root[data-ag-theme='1'] [data-composer-card] select[class*='_select']:not(${MODEL_SEAT} select):hover:not(:disabled) {
     background: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-primary);
   }
@@ -1730,37 +1777,97 @@ window.__ModuleLoader__.load({
 }
 
 /* ── 8. Popups, Dropdown Menus & Right DockKit Tabs ─────────────────────── */
-:root[data-ag-theme='1'] [data-menu-material='translucent'],
+:root[data-ag-theme='1'] [data-menu-material='translucent']:not([data-model-menu]),
 :root[data-ag-theme='1'] [data-menu-backing],
-:root[data-ag-theme='1'] [data-menu-popup],
-:root[data-ag-theme='1'] [data-model-menu] {
+:root[data-ag-theme='1'] [data-menu-popup]:not([data-model-menu]),
+:root[data-ag-theme='1'] ${MODEL_MENU} {
   border-radius: 14px;
 }
 
-:root[data-ag-theme='1'] [data-menu-material='translucent'],
-:root[data-ag-theme='1'] [data-menu-popup],
-:root[data-ag-theme='1'] [data-model-menu] {
+:root[data-ag-theme='1'] [data-menu-material='translucent']:not([data-model-menu]),
+:root[data-ag-theme='1'] [data-menu-popup]:not([data-model-menu]),
+:root[data-ag-theme='1'] ${MODEL_MENU} {
   box-shadow: var(--ag-popup-shadow);
 }
 
-:root[data-ag-theme='1'] [data-menu-popup],
-:root[data-ag-theme='1'] [data-model-menu] {
+:root[data-ag-theme='1'] [data-menu-popup]:not([data-model-menu]) {
   padding: 5px;
 }
 
-/* When Model selector sits on the left in Antigravity composer mode, align its
-   popup menu flush to the trigger's left edge instead of right-aligning it. */
-:root[data-ag-theme='1'][data-ag-composer='1'] [data-model-menu]:not([class*='_settingsMenu']) {
+:root[data-ag-theme='1'] [data-menu-material='translucent']:not([data-model-menu]) [role='menuitem'],
+:root[data-ag-theme='1'] [data-menu-popup]:not([data-model-menu]) [role='menuitem'] {
+  border-radius: 8px;
+}
+
+/* Keep the native compact trigger, focus handling, anchors and menu extensions. */
+:root[data-ag-theme='1'] ${MODEL_BUTTON} {
+  border-radius: 9px;
+  padding-inline: 7px 5px;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+:root[data-ag-theme='1'] ${MODEL_BUTTON}:not(:disabled)[aria-expanded='true'] {
+  background: var(--ag-pill-bg);
+  color: var(--dsw-alias-label-primary);
+}
+
+:root[data-ag-theme='1'] ${MODEL_MENU} {
+  padding: 6px;
+  min-width: min(300px, calc(100vw - 24px));
+}
+
+:root[data-ag-theme='1'] ${MODEL_MENU}[class*='_settingsMenu'] {
+  width: min(300px, calc(100vw - 24px));
+}
+
+/* Keep the model and effort lists aligned to the left-hand trigger. */
+:root[data-ag-theme='1'][data-ag-composer='1'] ${MODEL_MENU}:not([class*='_settingsMenu']) {
   left: max(12px, anchor(left));
   right: 12px;
   justify-self: safe start;
 }
 
-:root[data-ag-theme='1'] [data-menu-material='translucent'] [role='menuitem'],
-:root[data-ag-theme='1'] [data-menu-popup] [role='menuitem'],
-:root[data-ag-theme='1'] [data-model-menu] [class*='_option'],
-:root[data-ag-theme='1'] [data-model-menu] [class*='_cell'] {
-  border-radius: 8px;
+:root[data-ag-theme='1'] ${MODEL_CELL},
+:root[data-ag-theme='1'] ${MODEL_ROW} {
+  border-radius: 9px;
+  padding-inline: 10px;
+  min-height: 36px;
+}
+
+:root[data-ag-theme='1'] ${MODEL_MENU} > [class*='_searchRow'] {
+  margin: 1px 1px 5px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ag-pill-bg);
+}
+
+:root[data-ag-theme='1'] ${MODEL_ROW}[aria-checked='true']:not(:disabled) {
+  background: var(--ag-pill-bg);
+}
+
+:root[data-ag-theme='1'] ${MODEL_ROW}[aria-checked='true']:not(:disabled) > [class*='_check'] {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+:root[data-ag-theme='1'] ${MODEL_ROW}:not(:disabled):is([data-highlighted], :focus-visible),
+:root[data-ag-theme='1'] ${MODEL_CELL}:focus-visible {
+  background: var(--ag-pill-hover);
+}
+
+:root[data-ag-theme='1'] ${MODEL_MENU} > [class*='_searchRow']:focus-within,
+:root[data-ag-theme='1'] ${MODEL_ROW}:focus-visible,
+:root[data-ag-theme='1'] ${MODEL_CELL}:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+@media (hover: hover) {
+  :root[data-ag-theme='1'] ${MODEL_BUTTON}:hover:not(:disabled),
+  :root[data-ag-theme='1'] ${MODEL_CELL}:hover:not(:disabled),
+  :root[data-ag-theme='1'] ${MODEL_ROW}:not([class*='_modelOption']):hover:not(:disabled) {
+    background: var(--ag-pill-hover);
+  }
 }
 
 :root[data-ag-theme='1'] [data-dockkit-host='dock'] [class*='_tabStrip'] {
@@ -1962,53 +2069,6 @@ window.__ModuleLoader__.load({
   border-radius: 10px;
 }
 
-/* Model vendor icon inline label (conversation.input.model.label slot) */
-.ag-model-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  vertical-align: middle;
-}
-
-.ag-model-brand-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 15px;
-  height: 15px;
-  line-height: 1;
-}
-
-.ag-model-brand-icon > svg {
-  display: block;
-  width: 15px;
-  height: 15px;
-}
-
-.ag-model-label-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ag-model-badge {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 5px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 10.5px;
-  line-height: 16px;
-  font-weight: 500;
-  background: var(--ag-pill-bg);
-  color: var(--dsw-alias-label-tertiary);
-}
-
 /* ── 10. Settings Row Controls (Scoped under .ag-theme-settings) ────────── */
 .ag-theme-settings {
   display: flex;
@@ -2160,14 +2220,26 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
 }
 
+.ag-theme-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ag-theme-motion-heading {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-ag-theme='1'][data-ag-clean-brand='1'] [data-chat-running] [class*='_runningIcon']::before {
     animation: none;
   }
   :root[data-ag-theme='1'] [data-composer-card],
   :root[data-ag-theme='1'] [data-composer-card] button[class*='_add'],
-  :root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger'],
-  :root[data-ag-theme='1'] [data-composer-card] select[class*='_select'],
+  :root[data-ag-theme='1'] [data-composer-card] button[class*='_trigger']:not(${MODEL_SEAT} button),
+  :root[data-ag-theme='1'] [data-composer-card] select[class*='_select']:not(${MODEL_SEAT} select),
   :root[data-ag-theme='1'] [data-composer-card] button[class*='_primary'],
   :root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] [data-slot='conversation.input.attachments'] [class*='_imageItem'] button[class*='_remove'],
   :root[data-ag-theme='1'][data-ag-framed='1'][data-ag-top-header='1'] [data-slot='root'] > [class*='_frame']:not([data-sidebar-drawer]) > [class*='_centerCol'] > [class*='_mainPanel']:not([data-global-panel]) [data-phase] header[data-window-drag] [class*='_tabs'] > *,
@@ -2203,6 +2275,9 @@ window.__ModuleLoader__.load({
           antigravityMarkdown: typeof parsed.antigravityMarkdown === 'boolean' ? parsed.antigravityMarkdown : DEFAULT_PREFS.antigravityMarkdown,
           dotRail: typeof parsed.dotRail === 'boolean' ? parsed.dotRail : DEFAULT_PREFS.dotRail,
           monoSend: typeof parsed.monoSend === 'boolean' ? parsed.monoSend : DEFAULT_PREFS.monoSend,
+          motionEnabled: typeof parsed.motionEnabled === 'boolean' ? parsed.motionEnabled : DEFAULT_PREFS.motionEnabled,
+          messageMotion: typeof parsed.messageMotion === 'boolean' ? parsed.messageMotion : DEFAULT_PREFS.messageMotion,
+          smoothCaret: typeof parsed.smoothCaret === 'boolean' ? parsed.smoothCaret : DEFAULT_PREFS.smoothCaret,
         };
       } catch {
         return { ...DEFAULT_PREFS };
@@ -2259,6 +2334,7 @@ window.__ModuleLoader__.load({
       root.setAttribute('data-ag-markdown', prefs.antigravityMarkdown ? '1' : '0');
       root.setAttribute('data-ag-dot-rail', prefs.dotRail ? '1' : '0');
       root.setAttribute('data-ag-mono-send', prefs.monoSend ? '1' : '0');
+      root.setAttribute('data-ag-motion-enabled', prefs.motionEnabled ? '1' : '0');
     }
 
     function clearRootAttributes() {
@@ -2277,6 +2353,7 @@ window.__ModuleLoader__.load({
       root.removeAttribute('data-ag-markdown');
       root.removeAttribute('data-ag-dot-rail');
       root.removeAttribute('data-ag-mono-send');
+      root.removeAttribute('data-ag-motion-enabled');
       root.removeAttribute(SIDEBAR_TIGHT_ATTR);
       root.style?.removeProperty?.('--ag-sidebar-tight-width');
       root.style?.removeProperty?.('--ag-sidebar-tight-tracks');
@@ -2619,6 +2696,7 @@ window.__ModuleLoader__.load({
       ].join('\n');
     }
 
+    /** Prefer a model identity over its provider when routing through an aggregator. */
     function resolveModelBrand(model, provider) {
       const candidates = [];
       if (model && typeof model.id === 'string' && model.id) candidates.push(model.id);
@@ -2638,44 +2716,45 @@ window.__ModuleLoader__.load({
       return null;
     }
 
-    function resolveBadgeText(text) {
-      if (typeof text === 'string') return text;
-      if (!text || typeof text !== 'object') return '';
-      const lang = (typeof document !== 'undefined' && document.documentElement?.lang || 'en').toLowerCase();
-      if (lang.startsWith('zh') && typeof text.zh === 'string') return text.zh;
-      if (typeof text.en === 'string') return text.en;
-      const first = Object.values(text).find((v) => typeof v === 'string');
-      return first ?? '';
+    /** Restrict artwork to the host wrapper, outside the winning label component. */
+    function buildModelIconCss(groups, scheme, uid) {
+      const byBrand = new Map();
+      for (const group of groups) {
+        for (const model of group.models) {
+          const brand = resolveModelBrand(model, group);
+          if (!brand || !MODEL_BRAND_ICONS[brand]) continue;
+          if (!byBrand.has(brand)) byBrand.set(brand, []);
+          byBrand.get(brand).push(`[data-provider-id="${CSS.escape(group.id)}"][data-model-id="${CSS.escape(model.id)}"]`);
+        }
+      }
+
+      // A background SVG has its own document and cannot inherit currentColor.
+      const color = THEME_TOKENS['--dsw-alias-label-primary'][scheme];
+      const rules = [];
+      for (const [brand, pairs] of byBrand) {
+        const { vb, body } = MODEL_BRAND_ICONS[brand];
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" color="${color}" fill="none">${body.replaceAll('__UID__', uid)}</svg>`;
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_LABEL}:is(${pairs.join(',')}) {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-start: 21px;
+  background: url("data:image/svg+xml,${encodeURIComponent(svg)}") left center / 15px 15px no-repeat;
+}`);
+      }
+      return rules.join('\n');
     }
 
-    function ModelBrandLabel({ provider, model, placement }) {
-      const rawId = typeof useId === 'function' ? useId() : 'm';
-      const uid = String(rawId).replace(/[^a-zA-Z0-9_-]/g, '');
-      const brand = resolveModelBrand(model, provider);
-      const spec = brand ? MODEL_BRAND_ICONS[brand] : null;
-      const nameText = model?.name ?? model?.id ?? '';
-      const badgeText = model?.badge ? resolveBadgeText(model.badge.text) : '';
-      const badgeEl = badgeText ? h('span', { className: 'ag-model-badge' }, badgeText) : null;
-
-      const iconEl = spec
-        ? h('span', {
-          className: 'ag-model-brand-icon',
-          'data-ag-brand': brand,
-          'aria-hidden': 'true',
-          dangerouslySetInnerHTML: {
-            __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${spec.vb}" width="15" height="15" fill="none">${spec.body.replaceAll('__UID__', uid)}</svg>`,
-          },
-        })
-        : null;
-
-      return h(
-        'span',
-        { className: 'ag-model-label' },
-        iconEl,
-        placement === 'trigger' ? badgeEl : null,
-        h('span', { className: 'ag-model-label-text' }, nameText),
-        placement === 'trigger' ? null : badgeEl,
-      );
+    /** Subscribe to the same catalog as the picker without contributing a label. */
+    function ModelIconStyles({ useModelDirectory, useTheme }) {
+      const groups = useModelDirectory(state => state.groups);
+      const scheme = useTheme(state => state.active?.colorScheme === 'dark' ? 'dark' : 'light');
+      const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+      const css = React.useMemo(() => buildModelIconCss(groups, scheme, uid), [groups, scheme, uid]);
+      return css ? h('style', { 'data-ag-model-artwork': '' }, css) : null;
     }
 
     /**
@@ -2818,6 +2897,1000 @@ window.__ModuleLoader__.load({
       return children ?? null;
     }
 
+    /** Map a single visible caret rect into the overlay's local coordinates. */
+    function mapCaretGeometry(rect, clip, layer, width, height) {
+      const values = [rect.left, rect.top, rect.right, rect.bottom, rect.height,
+        clip.left, clip.right, clip.top, clip.bottom, layer.left, layer.top, layer.width, layer.height, width, height]
+      if (!values.every(Number.isFinite) || width <= 0 || height <= 0
+          || layer.width <= 0 || layer.height <= 0 || rect.height <= 0 || rect.bottom <= rect.top
+          || clip.right <= clip.left || clip.bottom <= clip.top) return null
+      const scaleX = layer.width / width
+      const scaleY = layer.height / height
+      if (rect.right - rect.left > 2 * scaleX || rect.right < rect.left
+          || rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5
+          || rect.top < clip.top - 0.5 || rect.bottom > clip.bottom + 0.5) return null
+      return { x: (rect.left - layer.left) / scaleX, y: (rect.top - layer.top) / scaleY, height: rect.height / scaleY }
+    }
+
+    /** Check that a rectangle can describe a visible caret line. */
+    function isCaretRect(rect) {
+      return rect !== null && rect !== undefined
+        && [rect.left, rect.top, rect.right, rect.bottom, rect.height].every(Number.isFinite)
+        && rect.height > 0 && rect.bottom > rect.top && rect.right >= rect.left
+    }
+
+    /** Build a collapsed measurement Range at Selection.focus without changing the selection. */
+    function createFocusCaretRange(selection, editor, doc) {
+      if (!selection || selection.rangeCount < 1) return null
+      const node = selection.focusNode
+      const offset = selection.focusOffset
+      if (!node || !editor.contains(node)) return null
+      const endpoint = node.nodeType === 1 ? node : node.parentElement
+      const atomic = endpoint?.closest?.('[contenteditable="false"]')
+      if (atomic && editor.contains(atomic)) return null
+      try {
+        const range = doc.createRange()
+        range.setStart(node, offset)
+        range.collapse(true)
+        return range
+      } catch {
+        return null
+      }
+    }
+
+    /** Read a unique visible rectangle from a DOM Range. */
+    function readRangeRect(range) {
+      try {
+        const rects = range.getClientRects()
+        if (rects.length === 1) return isCaretRect(rects[0]) ? rects[0] : null
+        if (rects.length > 1) return null
+        const rect = range.getBoundingClientRect()
+        return isCaretRect(rect) ? rect : null
+      } catch {
+        return null
+      }
+    }
+
+    const CARET_RTL_CHAR = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u
+    const CARET_STRONG_CHAR = /[\p{L}\p{N}]/u
+    const CARET_NUMBER_CHAR = /\p{N}/u
+
+    /** Resolve the adjacent Unicode code point surrounding a text offset. */
+    function textCodePointBounds(text, offset, side) {
+      if (!Number.isInteger(offset) || offset < 0 || offset > text.length) return null
+      if (offset > 0 && offset < text.length
+          && text.charCodeAt(offset - 1) >= 0xd800 && text.charCodeAt(offset - 1) <= 0xdbff
+          && text.charCodeAt(offset) >= 0xdc00 && text.charCodeAt(offset) <= 0xdfff) return null
+      if (side === 'previous') {
+        if (offset === 0) return null
+        let start = offset - 1
+        const unit = text.charCodeAt(start)
+        if (unit >= 0xdc00 && unit <= 0xdfff && start > 0) {
+          const prior = text.charCodeAt(start - 1)
+          if (prior >= 0xd800 && prior <= 0xdbff) start -= 1
+        }
+        return { start, end: offset }
+      }
+      if (offset >= text.length) return null
+      let end = offset + 1
+      const unit = text.charCodeAt(offset)
+      if (unit >= 0xd800 && unit <= 0xdbff && end < text.length) {
+        const next = text.charCodeAt(end)
+        if (next >= 0xdc00 && next <= 0xdfff) end += 1
+      }
+      return { start: offset, end }
+    }
+
+    /** Infer a strong bidi direction for one neighboring code point. */
+    function readTextDirection(textNode, offset, side) {
+      const text = textNode.data ?? textNode.textContent ?? ''
+      const bounds = textCodePointBounds(text, offset, side)
+      if (!bounds) return null
+      const character = text.slice(bounds.start, bounds.end)
+      if (CARET_NUMBER_CHAR.test(character)) return null
+      if (CARET_RTL_CHAR.test(character)) return 'rtl'
+      return CARET_STRONG_CHAR.test(character) ? 'ltr' : null
+    }
+
+    /** Measure one neighboring Unicode code point without modifying editor DOM. */
+    function readTextEdgeRect(doc, textNode, offset, side) {
+      const text = textNode.data ?? textNode.textContent ?? ''
+      const bounds = textCodePointBounds(text, offset, side)
+      if (!bounds) return null
+      try {
+        const range = doc.createRange()
+        range.setStart(textNode, bounds.start)
+        range.setEnd(textNode, bounds.end)
+        return readRangeRect(range)
+      } catch {
+        return null
+      }
+    }
+
+    /** Find the first or last text node in one adjacent inline subtree. */
+    function textLeafAtEdge(node, side) {
+      if (node?.nodeType === 3) return node
+      if (node?.nodeType !== 1 || node.tagName === 'BR' || node.getAttribute('contenteditable') === 'false') return null
+      const children = node.childNodes
+      const index = side === 'previous' ? children.length - 1 : 0
+      const child = children[index]
+      return child ? textLeafAtEdge(child, side) : null
+    }
+
+    /** Read a text or line-break neighbor at a Selection focus boundary. */
+    function caretBoundaryCandidate(node, offset, side, doc) {
+      if (node?.nodeType === 3) return {
+        rect: readTextEdgeRect(doc, node, offset, side),
+        direction: readTextDirection(node, offset, side),
+      }
+      if (node?.nodeType !== 1) return {}
+      const child = node.childNodes[side === 'previous' ? offset - 1 : offset]
+      if (!child) return {}
+      if (child.nodeType === 1 && child.tagName === 'BR') {
+        return { breakNode: child, breakPosition: side === 'previous' ? 'after' : 'before' }
+      }
+      if (child.nodeType === 1 && child.getAttribute('contenteditable') === 'false') return { atomic: true }
+      if (child.nodeType === 1 && child.tagName === 'P' && child.textContent === '') return { paragraph: child }
+      const leaf = textLeafAtEdge(child, side)
+      if (!leaf) return {}
+      const edge = side === 'previous' ? (leaf.data ?? '').length : 0
+      return {
+        rect: readTextEdgeRect(doc, leaf, edge, side),
+        direction: readTextDirection(leaf, edge, side),
+      }
+    }
+
+    /** Convert a neighboring glyph box to its logical caret edge. */
+    function caretEdgeRect(rect, side, direction) {
+      if (!rect || (direction !== 'ltr' && direction !== 'rtl')) return null
+      const x = side === 'previous'
+        ? (direction === 'rtl' ? rect.left : rect.right)
+        : (direction === 'rtl' ? rect.right : rect.left)
+      return { left: x, right: x, top: rect.top, bottom: rect.bottom, height: rect.height }
+    }
+
+    /** Find the Lexical paragraph containing a focus endpoint. */
+    function caretParagraph(node, editor) {
+      for (let element = node?.nodeType === 1 ? node : node?.parentElement;
+        element && element !== editor; element = element.parentElement) {
+        if (element.tagName === 'P') return element
+      }
+      return null
+    }
+
+    /** Recognize a blank Lexical draft without treating spaces, chips or extra lines as empty. */
+    function isEmptyComposer(editor) {
+      const root = editor.childNodes
+      if (root.length > 1) return false
+      const children = root[0]?.tagName === 'P' ? root[0].childNodes : root
+      const child = children[0]
+      return children.length === 0 || (children.length === 1
+        && (child.tagName === 'BR' || (child.nodeType === 3 && child.data === '')))
+    }
+
+    /** Strip leading from a line box when the browser has no measured text caret. */
+    function caretFromLineBox(rect, style, scaleY) {
+      const fontSize = Number.parseFloat(style.fontSize)
+      if (!(fontSize > 0)) return null
+      const height = Math.round(fontSize * 1.2) * scaleY
+      if (height >= rect.height) return rect
+      const top = rect.top + Math.floor((rect.height - height) / (2 * scaleY)) * scaleY
+      return { left: rect.left, right: rect.right, top, bottom: top + height, height }
+    }
+
+    /** Locate the empty line at its full line pitch, then size the caret to the font. */
+    function paragraphCaretRect(paragraph, selection, view, breakNode, breakPosition, scaleY) {
+      if (!paragraph || paragraph.tagName !== 'P') return null
+      const box = paragraph.getBoundingClientRect()
+      if (![box.left, box.right, box.top, box.bottom, box.height].every(Number.isFinite) || box.height <= 0) return null
+      const style = view.getComputedStyle(paragraph)
+      let breaks = 0
+      for (const child of paragraph.childNodes) if (child.nodeType === 1 && child.tagName === 'BR') breaks += 1
+      let lineHeight = Number.parseFloat(style.lineHeight) * scaleY
+      if (!(lineHeight > 0)) lineHeight = Number.parseFloat(style.fontSize) * 1.2 * scaleY
+      if (!(lineHeight > 0)) lineHeight = box.height / Math.max(1, breaks + 1)
+      let line = 0
+      if (selection.focusNode === paragraph) {
+        const end = Math.min(selection.focusOffset, paragraph.childNodes.length)
+        for (let index = 0; index < end; index += 1) {
+          const child = paragraph.childNodes[index]
+          if (child.nodeType === 1 && child.tagName === 'BR') line += 1
+        }
+      } else if (breakNode?.parentElement === paragraph) {
+        let found = false
+        for (const child of paragraph.childNodes) {
+          if (child === breakNode) {
+            if (breakPosition === 'after') line += 1
+            found = true
+            break
+          }
+          if (child.nodeType === 1 && child.tagName === 'BR') line += 1
+        }
+        if (!found) return null
+      }
+      const top = box.top + line * lineHeight
+      if (top < box.top - 0.5 || top + lineHeight > box.bottom + 1) return null
+      const x = style.direction === 'rtl' ? box.right : box.left
+      return caretFromLineBox({ left: x, right: x, top, bottom: top + lineHeight, height: lineHeight }, style, scaleY)
+    }
+
+    /** Measure the active Selection focus, including safe empty-line and BR fallbacks. */
+    function readCaretRangeRect(range, selection, editor, view, endKeyed, scaleY = 1) {
+      const node = selection.focusNode
+      const offset = selection.focusOffset
+      const direct = readRangeRect(range)
+      if (direct) {
+        if (node.nodeType !== 1) return direct
+        const onBreak = node.childNodes[offset]?.tagName === 'BR' || node.childNodes[offset - 1]?.tagName === 'BR'
+        if (!onBreak && !isEmptyComposer(node)) return direct
+        return caretFromLineBox(direct, view.getComputedStyle(node), scaleY)
+      }
+      const previous = caretBoundaryCandidate(node, offset, 'previous', editor.ownerDocument)
+      const next = caretBoundaryCandidate(node, offset, 'next', editor.ownerDocument)
+      const before = caretEdgeRect(previous.rect, 'previous', previous.direction)
+      const after = caretEdgeRect(next.rect, 'next', next.direction)
+      if (before && after) {
+        if (previous.direction !== next.direction) return null
+        if (Math.abs(before.top - after.top) <= 0.5) {
+          const tolerance = Math.max(2, Math.min(6, before.height * 0.2))
+          if (Math.abs(before.left - after.left) > tolerance) return null
+          const x = (before.left + after.left) / 2
+          return { ...before, left: x, right: x }
+        }
+        return endKeyed ? before : after
+      }
+      if (before) return before
+      if (after) return after
+      if (previous.atomic || next.atomic) return null
+      const breakCandidate = next.breakNode ? next : previous.breakNode ? previous : null
+      const paragraph = breakCandidate?.breakNode?.parentElement?.tagName === 'P'
+        ? breakCandidate.breakNode.parentElement
+        : previous.paragraph ?? next.paragraph ?? caretParagraph(node, editor)
+      if (breakCandidate) {
+        return paragraphCaretRect(paragraph, selection, view, breakCandidate.breakNode, breakCandidate.breakPosition, scaleY)
+      }
+      if (!paragraph || paragraph.textContent !== '') return null
+      if ([...paragraph.childNodes].some(child => child.nodeType === 1 && child.getAttribute('contenteditable') === 'false')) return null
+      return paragraphCaretRect(paragraph, selection, view, null, null, scaleY)
+    }
+
+    const CARET_MOTION_MS = 140
+
+    /** Coalesce input, selection and layout events into a cancellable frame with one optional settling read. */
+    function createCaretFrameQueue(view, paint) {
+      let frame = null
+      let direct = false
+      let restart = false
+      let settle = false
+
+      /** Release the queued frame and all hints from the previous focus lifetime. */
+      function cancel() {
+        if (frame !== null) view.cancelAnimationFrame(frame)
+        frame = null
+        direct = restart = settle = false
+      }
+
+      /** A scroll or viewport resize wins over input in the same frame. */
+      function schedule(immediate = false, blink = false, recheck = false) {
+        direct ||= immediate
+        restart ||= blink
+        settle ||= recheck
+        if (frame === null) frame = view.requestAnimationFrame(flush)
+      }
+
+      /** Recheck the final IME or pointer position without losing a subsequent typing event. */
+      function flush() {
+        const duration = direct ? 0 : CARET_MOTION_MS
+        const resetBlink = restart
+        const again = settle
+        frame = null
+        direct = restart = settle = false
+        if (again) schedule()
+        paint(duration, resetBlink)
+      }
+      return { schedule, cancel }
+    }
+
+    /** Styles owned by the additive overlay component; the editor receives no marker. */
+    const COMPOSER_CARET_CSS = `
+    :root[data-ag-theme='1'][data-ag-motion-enabled='1'] [data-composer-card] [data-ag-caret-layer] {
+      position: absolute;
+      inset: 0 auto auto 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+    }
+    :root[data-ag-theme='1'][data-ag-motion-enabled='1'] [data-composer-card] [data-ag-caret-layer][data-active] {
+      opacity: 1;
+    }
+    :root[data-ag-theme='1'][data-ag-motion-enabled='1'] [data-composer-card] [data-ag-caret-layer] > [data-ag-caret] {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 1px;
+      border-radius: 1px;
+      opacity: 1;
+      pointer-events: none;
+      transition-property: transform;
+      transition-duration: ${CARET_MOTION_MS}ms;
+      transition-timing-function: cubic-bezier(.33, 1, .68, 1);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+    :root[data-ag-theme='1'][data-ag-motion-enabled='1'] [data-composer-card]:has([data-ag-caret-layer][data-active])
+      [data-composer-input][contenteditable='true']:focus:not([data-composer-chip-selected]) {
+      caret-color: transparent;
+    }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-composer-card] [data-ag-caret-layer] { display: none; }
+      [data-composer-card] [data-ag-caret-layer] > [data-ag-caret] {
+        transition: none !important;
+      }
+    }
+    `
+
+    /** Install a range-driven caret overlay for the one editable input in a card. */
+    function installComposerCaret(layer, card) {
+      const editors = card?.querySelectorAll('[data-composer-input]')
+      const editor = editors?.length === 1 ? editors[0] : null
+      const scroll = editor?.closest('[data-input-scroll]')
+      const doc = card?.ownerDocument
+      const view = doc?.defaultView
+      if (!layer || !card || !editor || !scroll || !card.contains(layer) || !view
+          || !view.matchMedia || !view.AbortController || !view.requestAnimationFrame
+          || !view.MutationObserver || typeof layer.animate !== 'function') return () => {}
+
+      const preference = view.matchMedia('(prefers-reduced-motion: reduce)')
+      const caret = doc.createElement('span')
+      caret.setAttribute('data-ag-caret', '')
+      caret.setAttribute('aria-hidden', 'true')
+      caret.style.opacity = '1'
+      const oldWidth = layer.style.width
+      const oldHeight = layer.style.height
+      const oldActive = layer.getAttribute('data-active')
+      const hadActive = layer.hasAttribute('data-active')
+      const initialWidth = card.offsetWidth
+      const initialHeight = card.offsetHeight
+      layer.style.width = `${initialWidth}px`
+      layer.style.height = `${initialHeight}px`
+      layer.appendChild(caret)
+
+      const frames = createCaretFrameQueue(view, paint)
+      const base = new view.AbortController()
+      let active = null
+      let mutationObserver = null
+      let resizeObserver = null
+      let blink = null
+      let disposed = false
+      let pointerDown = false
+      let endKeyed = false
+      let previous = null
+      let cachedCaretColor = null
+
+      /** Cancel the cached blink animation and leave the owned span visible. */
+      function stopBlink() {
+        if (blink !== null) blink.cancel()
+        caret.style.opacity = '1'
+      }
+
+      /** Return the host caret color only while the native caret is not hidden. */
+      function readCaretColor() {
+        if (layer.hasAttribute('data-active')) return cachedCaretColor
+        const style = view.getComputedStyle(editor)
+        const native = style.caretColor
+        const color = native === 'auto' ? style.color : native
+        if (!color || color === 'transparent' || /rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/i.test(color)) return null
+        cachedCaretColor = color
+        return color
+      }
+
+      /** Reveal the native caret. Only an empty, focused draft keeps a starting position. */
+      function clearVisual(anchor = null) {
+        if (layer.hasAttribute('data-active')) layer.removeAttribute('data-active')
+        cachedCaretColor = null
+        previous = anchor
+        stopBlink()
+      }
+
+      /** Reject rotated, skewed, perspective, mirrored, or disconnected geometry. */
+      function isAxisAligned() {
+        let reachedCard = false
+        for (let node = layer; node; node = node.parentElement) {
+          const style = view.getComputedStyle(node)
+          if ((style.rotate && style.rotate !== 'none') || (style.perspective && style.perspective !== 'none')) return false
+          if (style.transform !== 'none') {
+            const Matrix = view.DOMMatrixReadOnly
+            if (!Matrix) return false
+            let matrix
+            try { matrix = new Matrix(style.transform) } catch { return false }
+            if (!matrix.is2D || Math.abs(matrix.b) > 0.001 || Math.abs(matrix.c) > 0.001
+                || matrix.a <= 0 || matrix.d <= 0) return false
+          }
+          if (node === card) reachedCard = true
+          if (node === doc.documentElement) break
+        }
+        return reachedCard
+      }
+
+      /** Measure one visible Selection focus and map it into the owned layer. */
+      function measure() {
+        if (disposed || preference.matches || doc.hidden || !doc.hasFocus()
+            || doc.activeElement !== editor || !editor.isConnected || !card.contains(layer)
+            || doc.documentElement.getAttribute('data-ag-motion-enabled') !== '1'
+            || editor.getAttribute('contenteditable') !== 'true'
+            || editor.hasAttribute('data-composer-chip-selected')) return null
+        const editorStyle = view.getComputedStyle(editor)
+        if (editorStyle.display === 'none' || editorStyle.visibility === 'hidden'
+            || editorStyle.visibility === 'collapse' || editor.getClientRects().length === 0) return null
+
+        const cardWidth = card.offsetWidth
+        const cardHeight = card.offsetHeight
+        if (cardWidth <= 0 || cardHeight <= 0 || card.getClientRects().length === 0) return null
+        if (layer.offsetWidth !== cardWidth || layer.offsetHeight !== cardHeight) {
+          // A wrap can grow the composer. Retain the current transform so the next line slides into view.
+          layer.style.width = `${cardWidth}px`
+          layer.style.height = `${cardHeight}px`
+        }
+        if (!isAxisAligned()) return null
+        const editorTransform = editorStyle.transform
+        if (editorTransform !== 'none' || editorStyle.writingMode !== 'horizontal-tb') return null
+        const layerRect = layer.getBoundingClientRect()
+        const cardRect = card.getBoundingClientRect()
+        const scaleX = layerRect.width / layer.offsetWidth
+        const scaleY = layerRect.height / layer.offsetHeight
+        if (!(scaleX > 0) || !(scaleY > 0) || !Number.isFinite(scaleX) || !Number.isFinite(scaleY)
+            || Math.abs(layerRect.left - cardRect.left) > 1
+            || Math.abs(layerRect.top - cardRect.top) > 1
+            || Math.abs(layerRect.width - cardRect.width) > 1.5
+            || Math.abs(layerRect.height - cardRect.height) > 1.5) return null
+
+        const selection = doc.getSelection()
+        if (pointerDown && !selection?.isCollapsed) return null
+        const range = createFocusCaretRange(selection, editor, doc)
+        if (!selection || !range) return null
+        const rect = readCaretRangeRect(range, selection, editor, view, endKeyed, scaleY)
+        if (!rect) return null
+        const scrollRect = scroll.getBoundingClientRect()
+        const geometry = mapCaretGeometry(rect, scrollRect, layerRect, layer.offsetWidth, layer.offsetHeight)
+        const color = readCaretColor()
+        return geometry && color ? { ...geometry, color } : null
+      }
+
+      /** Start or restart the one cached 450 ms delayed, one-second blink. */
+      function startBlink() {
+        const keyframes = [
+          { opacity: 1, offset: 0 },
+          { opacity: 0, offset: 0.5 },
+          { opacity: 1, offset: 1 },
+        ]
+        if (blink === null) {
+          blink = caret.animate(keyframes, {
+            duration: 1000, delay: 450, iterations: Infinity, easing: 'steps(2, end)',
+          })
+        } else {
+          blink.cancel()
+          blink.play()
+        }
+      }
+
+      /** Retarget the existing CSS transition from its current interpolated position. */
+      function paint(duration, restart) {
+        const geometry = measure()
+        if (!geometry) {
+          clearVisual()
+          return
+        }
+        const native = isEmptyComposer(editor)
+        if (native || !previous || previous.x !== geometry.x || previous.y !== geometry.y || previous.height !== geometry.height) {
+          caret.style.height = `${geometry.height}px`
+          caret.style.transitionDuration = `${previous && !native ? duration : 0}ms`
+          caret.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0)`
+        }
+        if (native) {
+          // Keep the invisible overlay parked at the line start for the first keystroke.
+          clearVisual(geometry)
+          return
+        }
+        caret.style.backgroundColor = geometry.color
+        layer.setAttribute('data-active', '')
+        if (blink === null || restart || blink.playState === 'idle' || blink.playState === 'finished') startBlink()
+        previous = { x: geometry.x, y: geometry.y, height: geometry.height }
+      }
+
+      /** Keep the browser's editor and selection authoritative while moving only our own caret. */
+      function attachFocused() {
+        if (active !== null) return
+        active = new view.AbortController()
+        const options = { signal: active.signal }
+        const direct = () => frames.schedule(true)
+        const slide = () => frames.schedule(false, true)
+        const input = () => {
+          endKeyed = false
+          slide()
+        }
+        for (const type of ['input', 'paste', 'compositionstart', 'compositionupdate']) {
+          editor.addEventListener(type, input, options)
+        }
+        editor.addEventListener('compositionend', () => {
+          endKeyed = false
+          frames.schedule(false, true, true)
+        }, options)
+        editor.addEventListener('keydown', event => {
+          if (event.isComposing || event.key === 'Process') return
+          endKeyed = event.key === 'End' && !event.ctrlKey && !event.metaKey && !event.altKey
+        }, options)
+        editor.addEventListener('keyup', slide, options)
+        editor.addEventListener('pointerdown', () => {
+          pointerDown = true
+          endKeyed = false
+        }, options)
+        const releasePointer = () => {
+          if (!pointerDown) return
+          pointerDown = false
+          frames.schedule(false, true, true)
+        }
+        for (const type of ['pointerup', 'pointercancel']) {
+          doc.addEventListener(type, releasePointer, { ...options, capture: true })
+        }
+        doc.addEventListener('selectionchange', slide, options)
+        scroll.addEventListener('scroll', () => frames.schedule(true, false, true), { ...options, passive: true })
+        view.addEventListener('resize', direct, { ...options, passive: true })
+        view.visualViewport?.addEventListener('resize', direct, { ...options, passive: true })
+
+        mutationObserver = new view.MutationObserver(() => {
+          if (editor.getAttribute('contenteditable') !== 'true' || editor.hasAttribute('data-composer-chip-selected')
+              || (layer.hasAttribute('data-active') && isEmptyComposer(editor))) clearVisual()
+          frames.schedule()
+        })
+        mutationObserver.observe(editor, {
+          subtree: true, childList: true, characterData: true, attributes: true,
+          attributeFilter: ['contenteditable', 'data-composer-composing', 'data-composer-chip-selected'],
+        })
+        if (view.ResizeObserver) {
+          resizeObserver = new view.ResizeObserver(() => frames.schedule())
+          resizeObserver.observe(card)
+          resizeObserver.observe(scroll)
+        }
+        direct()
+      }
+
+      /** Stop focused-state resources and reveal the native caret immediately. */
+      function detachFocused() {
+        if (active !== null) active.abort()
+        active = null
+        mutationObserver?.disconnect()
+        mutationObserver = null
+        resizeObserver?.disconnect()
+        resizeObserver = null
+        frames.cancel()
+        pointerDown = false
+        endKeyed = false
+        clearVisual()
+      }
+
+      /** Match active listeners to focus, visibility, motion preference, and root setting. */
+      function sync() {
+        if (disposed) return
+        const focused = doc.activeElement === editor && editor.isConnected && card.contains(layer)
+          && doc.hasFocus() && !doc.hidden && !preference.matches
+          && doc.documentElement.getAttribute('data-ag-motion-enabled') === '1'
+        if (focused) attachFocused()
+        else detachFocused()
+      }
+
+      editor.addEventListener('focus', sync, { signal: base.signal })
+      editor.addEventListener('blur', detachFocused, { signal: base.signal })
+      doc.addEventListener('visibilitychange', sync, { signal: base.signal })
+      view.addEventListener('focus', sync, { signal: base.signal })
+      view.addEventListener('blur', detachFocused, { signal: base.signal })
+      preference.addEventListener('change', sync, { signal: base.signal })
+      sync()
+
+      /** Release every local resource and restore the React-owned layer attributes. */
+      return function cleanupComposerCaret() {
+        if (disposed) return
+        disposed = true
+        base.abort()
+        detachFocused()
+        if (caret.parentNode === layer) layer.removeChild(caret)
+        layer.style.width = oldWidth
+        layer.style.height = oldHeight
+        if (hadActive) layer.setAttribute('data-active', oldActive ?? '')
+        else layer.removeAttribute('data-active')
+      }
+    }
+
+    /** Keep composer geometry and focused listeners isolated to one Session occurrence. */
+    function ComposerCaretOverlay(props) {
+      const theme = props.useTheme(snapshot => snapshot.active)
+      return h(ComposerCaretSession, { ...props, theme, key: props.sessionId })
+    }
+
+    /** Own the caret layer without changing the editor's content or attributes. */
+    function ComposerCaretSession({ sessionId, theme }) {
+      const layerRef = useRef(null)
+      useLayoutEffect(() => {
+        const layer = layerRef.current
+        const content = layer?.closest('[data-conversation-content]')
+        const nativeBar = layer?.closest('[data-slot="conversation.composer.bar"]')
+        const card = layer?.closest('[data-composer-card]')
+        if (content?.getAttribute('data-conversation-variant') !== 'main'
+            || content.getAttribute('data-conversation-session') !== sessionId
+            || nativeBar?.getAttribute('data-plugin') !== '@deepseek-ai/dsh-client-ui-conversation'
+            || !card) return undefined
+        return installComposerCaret(layer, card)
+      }, [sessionId, theme])
+      return h(React.Fragment, null,
+        h('style', { 'data-ag-caret-style': '' }, COMPOSER_CARET_CSS),
+        h('div', { ref: layerRef, 'data-ag-caret-layer': '', 'aria-hidden': 'true' }))
+    }
+
+    /** Track new local transcript requests and promote local queue ids only when Chat owns a bubble. */
+    function createMessageMotionTracker(pending, order, waiting = new Map(), initialInbox) {
+      // A claim removes the queue row before Chat publishes the message. Keep confirmed identities across that gap.
+      if (waiting.size && initialInbox?.['next-turn']) {
+        const queued = new Set(initialInbox['next-turn'].map(item => item.source?.rpcId));
+        for (const [id, messageId] of waiting) {
+          if (messageId === undefined && !queued.has(id)) waiting.delete(id);
+        }
+      }
+      const seen = new Set(waiting.keys());
+      const recentRows = new Map();
+      const arrivals = new Map();
+      let previousOrder = order;
+      // Already visible steering rows and transcript echoes form the baseline; queued receipts are still pending.
+      for (const item of initialInbox?.['next-step'] ?? []) {
+        if (item.source?.kind !== 'user' || !item.source.rpcId) continue;
+        seen.add(item.source.rpcId);
+        waiting.delete(item.source.rpcId);
+      }
+      remember(pending, true);
+      let checkInitialRows = waiting.size > 0;
+
+      /** Remember even a receipt that React batches away before the next layout effect. */
+      function remember(items, baseline = false) {
+        for (const { requestId, placement, text } of items) {
+          if (seen.has(requestId)) continue;
+          seen.add(requestId);
+          if (!text?.trim()) continue;
+          if (placement === 'queued') waiting.set(requestId, undefined);
+          if (!baseline && placement === 'transcript') arrivals.set(requestId, { requestId, echoGroup: 'transcript' });
+        }
+      }
+
+      /** A completed echo must never start over when its durable counterpart mounts. */
+      function finish(entry) {
+        if (arrivals.get(entry.requestId) !== entry) return;
+        arrivals.delete(entry.requestId);
+        if (entry.animation) {
+          entry.animation.onfinish = null;
+          entry.animation.cancel();
+        }
+      }
+
+      /** Forget the current view without changing the host's rows or scroll position. */
+      function clear() {
+        for (const entry of arrivals.values()) finish(entry);
+        recentRows.clear();
+      }
+
+      /** Bound retired identities by count, never by the time the host takes to confirm. */
+      function prune(items, inbox) {
+        if (seen.size <= MESSAGE_ID_CACHE_SIZE && recentRows.size <= MESSAGE_ID_CACHE_SIZE) return;
+        const live = new Set(items.map(item => item.requestId));
+        for (const list of ['next-turn', 'next-step']) {
+          for (const item of inbox?.[list] ?? []) live.add(item.source?.rpcId);
+        }
+        // A claim and a deletion both leave the inbox. Bound missing claims separately from unrelated receipts.
+        const claims = [];
+        for (const [id, messageId] of waiting) {
+          if (messageId !== undefined && !live.has(id)) claims.push(id);
+        }
+        for (const id of claims.slice(-MESSAGE_ID_CACHE_SIZE)) live.add(id);
+        for (const cache of [seen, recentRows]) {
+          for (const id of cache.keys()) {
+            if (cache.size <= MESSAGE_ID_CACHE_SIZE) break;
+            const entry = arrivals.get(id);
+            if (live.has(id) || entry?.animation || entry?.key !== undefined) continue;
+            cache.delete(id);
+            if (cache === seen) {
+              arrivals.delete(id);
+              waiting.delete(id);
+            }
+          }
+        }
+      }
+
+      /** Only exact queue identities can distinguish a claimed message from unrelated history. */
+      function rowRequestId(node, requireClaim) {
+        if (node?.kind !== 'user' && node?.kind !== 'steering') return;
+        const { source, messageId } = node.data ?? {};
+        if (source?.kind !== 'user' || !source.rpcId) return;
+        if (requireClaim && (!messageId || waiting.get(source.rpcId) !== messageId)) return;
+        return source.rpcId;
+      }
+
+      /** DSH can insert an opening prompt before an existing process control. Compare keys, not positions. */
+      function readRows(nextOrder, nodes, items) {
+        // A queued message delivered while away may already be in the first snapshot on return.
+        if (checkInitialRows) {
+          checkInitialRows = false;
+          for (const key of previousOrder) {
+            if (!waiting.size) break;
+            const id = rowRequestId(nodes.get(key), true);
+            if (id) waiting.delete(id);
+          }
+        }
+        if (nextOrder === previousOrder) return;
+        const before = previousOrder;
+        previousOrder = nextOrder;
+        let start = 0;
+        while (start < before.length && before[start] === nextOrder[start]) start++;
+        const removed = new Set(before.slice(start));
+        const added = nextOrder.slice(start).filter(key => !removed.delete(key));
+        const replaced = before.length > 0 && removed.size === before.length;
+        if (replaced) {
+          clear();
+          for (const item of items) seen.add(item.requestId);
+        } else if (removed.size) {
+          for (const entry of arrivals.values()) if (removed.has(entry.key)) finish(entry);
+          for (const [id, key] of recentRows) if (removed.has(key)) recentRows.delete(id);
+        }
+        for (const key of added) {
+          const id = rowRequestId(nodes.get(key), replaced);
+          if (id && !recentRows.has(id)) recentRows.set(id, key);
+        }
+      }
+
+      /** Mirror Chat's two unkeyed row groups. Foreign and attachment-only rows still occupy a position. */
+      function echoPositions(items, inbox) {
+        const transcript = new Map();
+        const steering = new Map();
+        const local = new Set();
+        for (const { requestId, placement } of items) {
+          if (placement === 'queued') continue;
+          local.add(requestId);
+          if (placement === 'transcript' && !recentRows.has(requestId)) transcript.set(requestId, transcript.size);
+        }
+        for (const item of inbox?.['next-step'] ?? []) {
+          const source = item.source;
+          // Chat replaces non-queued local submissions with their own echo or suppresses them after admission.
+          if (source?.kind !== 'user' || local.has(source.rpcId)) continue;
+          steering.set(source.rpcId ?? item, steering.size);
+        }
+        return { transcript, steering };
+      }
+
+      /** Removing or editing a queue item never starts an animation. Require a matching Chat identity. */
+      function update(items, nextOrder, nodes, inbox) {
+        remember(items);
+        for (const row of inbox?.['next-turn'] ?? []) {
+          const id = row.source?.rpcId;
+          if (row.source?.kind === 'user' && waiting.has(id)) waiting.set(id, row.id);
+        }
+        readRows(nextOrder, nodes, items);
+        const positions = echoPositions(items, inbox);
+        for (const requestId of waiting.keys()) {
+          const key = recentRows.get(requestId);
+          const steered = positions.steering.has(requestId);
+          if (key === undefined && !steered) continue;
+          waiting.delete(requestId);
+          const automatic = !steered && nodes.get(key)?.kind === 'user';
+          arrivals.set(requestId, { requestId, echoGroup: 'steering', automatic });
+        }
+        const targets = [];
+        for (const entry of arrivals.values()) {
+          const echoes = positions[entry.echoGroup];
+          entry.key ??= recentRows.get(entry.requestId);
+          entry.echoIndex = echoes.get(entry.requestId);
+          entry.echoCount = echoes.size;
+          if (entry.key !== undefined || entry.echoIndex !== undefined) targets.push(entry);
+        }
+        prune(items, inbox);
+        return targets;
+      }
+
+      /** Leave an in-flight animation alone when the reader takes over scrolling. */
+      function discardWaiting() {
+        for (const entry of arrivals.values()) if (!entry.animation) finish(entry);
+      }
+      return { remember, update, finish, clear, discardWaiting };
+    }
+
+    /** Exclude the part of the conversation covered by the sticky composer. */
+    function isMessageVisible(rect, viewport, composerTop, automatic = false) {
+      const bottom = Math.min(viewport.bottom, composerTop);
+      const visible = Math.min(rect.bottom, bottom) - Math.max(rect.top, viewport.top);
+      if (rect.width <= 0 || rect.height <= 0 || visible <= 0) return false;
+      // Allow space for both the initial translation and a line of text, even for tall prompts.
+      return !automatic || visible + 0.5 >= Math.min(rect.height, bottom - viewport.top, 2 * MESSAGE_RISE_PX);
+    }
+
+    /** Auto-dequeue coincides with the previous turn folding and the native tail landing. */
+    function readyForArrival(entry, rect, viewport, composerTop, folding, atFrame) {
+      const visible = isMessageVisible(rect, viewport, composerTop, entry.automatic);
+      if (!entry.automatic || entry.animation) return visible;
+      if (!visible || folding) {
+        entry.sample = null;
+        return false;
+      }
+      const previous = entry.sample;
+      const bottom = Math.min(viewport.bottom, composerTop);
+      if (!previous || atFrame) entry.sample = { top: rect.top, bottom };
+      return atFrame && !!previous && Math.abs(previous.top - rect.top) <= 0.5
+        && Math.abs(previous.bottom - bottom) <= 0.5;
+    }
+
+    /** Keep one animation clock while DSH replaces an echo with its permanent bubble. */
+    function presentMessageArrival(entry, bubble, visible, finish) {
+      if (!bubble) return false;
+      if (entry.animation) {
+        if (entry.animation.effect.target !== bubble) entry.animation.effect.target = bubble;
+        return true;
+      }
+      if (!visible) return false;
+      if (typeof bubble.animate !== 'function') {
+        finish();
+        return true;
+      }
+      entry.animation = bubble.animate([
+        { transform: `translateY(${MESSAGE_RISE_PX}px) scale(0.985)`, opacity: 0.15 },
+        { transform: 'translateY(0) scale(1)', opacity: 1 },
+      ], { duration: MESSAGE_ARRIVAL_DURATION_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      entry.animation.onfinish = finish;
+      return true;
+    }
+
+    /** Resolve exact row identities inside this Chat occurrence, never by comparing prompt text. */
+    function resolveMessageBubble(flow, groups, entry) {
+      if (!flow) return null;
+      const echoes = groups[entry.echoGroup];
+      const row = entry.key !== undefined
+        ? flow.querySelector(`[data-chat-node-key="${CSS.escape(entry.key)}"]`)
+        : echoes.length === entry.echoCount ? echoes[entry.echoIndex] : null;
+      if (!row || row.closest('[hidden], [data-turn-process-hidden]')
+        || row.closest('[data-chat-flow]') !== flow.closest('[data-chat-flow]')) return null;
+      return row.querySelector('[data-message-bubble]');
+    }
+
+    /** Recheck unpainted rows on host layout or scroll, stopping as soon as they arrive. */
+    function installMessageArrival(marker, sessionId, source, initial) {
+      const content = marker.closest('[data-conversation-content]');
+      const scroller = marker.closest('[data-conversation-scroll]');
+      const composer = marker.closest('[data-composer-seat]');
+      if (content?.getAttribute('data-conversation-variant') !== 'main'
+        || content.getAttribute('data-conversation-session') !== sessionId || !scroller) return null;
+      const view = marker.ownerDocument.defaultView;
+      const tracker = createMessageMotionTracker(initial.pending, initial.order, initial.queuedRequests, initial.inbox);
+      let snapshot;
+      let frame = null;
+      let watching = null;
+      let disposed = false;
+
+      /** Coalesce the native scroll, resize and message mount signals. */
+      function queue() {
+        if (!disposed && frame === null) frame = view.requestAnimationFrame(() => {
+          frame = null;
+          paint(true);
+        });
+      }
+
+      /** Release all pending checks, including a scheduled frame on session change. */
+      function stopWatching() {
+        if (frame !== null) view.cancelAnimationFrame(frame);
+        frame = null;
+        watching?.abort();
+        watching = null;
+      }
+
+      /** A reader taking control must not encounter a deferred entrance in history. */
+      function abandon(event) {
+        if (composer?.contains(event.target)) return;
+        stopWatching();
+        tracker.discardWaiting();
+      }
+
+      /** Only observe this scroller, and only for an identified request awaiting its first visible row. */
+      function watch() {
+        if (watching) return;
+        watching = new view.AbortController();
+        const { signal } = watching;
+        const options = { passive: true, signal };
+        scroller.addEventListener('scroll', queue, options);
+        for (const type of ['wheel', 'touchmove', 'pointerdown']) scroller.addEventListener(type, abandon, options);
+        scroller.addEventListener('keydown', event => {
+          if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)) abandon(event);
+        }, { signal });
+        const mounts = new view.MutationObserver(queue);
+        mounts.observe(scroller, {
+          childList: true, subtree: true, attributes: true,
+          attributeFilter: ['data-input-fold', 'hidden', 'data-turn-process-hidden'],
+        });
+        const resize = view.ResizeObserver && new view.ResizeObserver(queue);
+        resize?.observe(scroller);
+        if (composer) resize?.observe(composer);
+        signal.addEventListener('abort', () => {
+          mounts.disconnect();
+          resize?.disconnect();
+        }, { once: true });
+        queue();
+      }
+
+      /** Consume the opportunity only after a visible bubble has actually started moving. */
+      function paint(atFrame = false) {
+        if (disposed || !snapshot) return;
+        const targets = tracker.update(snapshot.pending, snapshot.order, snapshot.nodes, snapshot.inbox);
+        if (targets.length === 0) return stopWatching();
+        let waiting = false;
+        const flow = Array.from(scroller.querySelectorAll('[data-slot="conversation.chat.flow"]'))
+          .find(slot => slot.closest('[data-conversation-content]') === content);
+        const echoes = {
+          transcript: flow?.querySelectorAll(':scope > [data-submission-echo]:not([data-pending-steering])'),
+          steering: flow?.querySelectorAll(':scope > [data-pending-steering]:not([data-submission-echo])'),
+        };
+        const viewport = scroller.getBoundingClientRect();
+        const seat = composer?.getBoundingClientRect();
+        const composerTop = seat?.height > 0 ? seat.top : viewport.bottom;
+        const folding = flow?.closest('[data-chat-flow]')?.hasAttribute('data-input-fold');
+        for (const entry of targets) {
+          const bubble = resolveMessageBubble(flow, echoes, entry);
+          const ready = bubble && readyForArrival(entry, bubble.getBoundingClientRect(), viewport, composerTop, folding, atFrame);
+          if (presentMessageArrival(entry, bubble, ready, () => tracker.finish(entry))) continue;
+          waiting = true;
+          // A missing, occluded or folding row waits on host events, not a continuous frame loop.
+          if (bubble && entry.sample) queue();
+        }
+        if (waiting) watch();
+        else stopWatching();
+      }
+
+      let lastPending = initial.pending;
+      const unsubscribe = source?.subscribe(() => {
+        const items = source.getSnapshot().pendingSubmissions;
+        if (lastPending === items) return;
+        lastPending = items;
+        tracker.remember(items);
+        queue();
+      });
+      return {
+        update(next) {
+          snapshot = next;
+          paint();
+        },
+        dispose() {
+          disposed = true;
+          unsubscribe?.();
+          stopWatching();
+          tracker.clear();
+        },
+      };
+    }
+
+    /** Keep the animation lifetime scoped to the main session's resident composer. */
+    function MessageArrival(props) {
+      if (typeof props.useChat !== 'function' || typeof props.useSession !== 'function') return null;
+      return h(MessageArrivalSession, { ...props, key: props.sessionId });
+    }
+
+    /** Observe submission and Chat changes before paint without replacing any native renderer. */
+    function MessageArrivalSession({ sessionId, useSession, useChat, useProjection, arrivalSource, queuedRequests }) {
+      const inbox = useProjection('inbox');
+      const pending = useSession(snapshot => snapshot.pendingSubmissions);
+      const order = useChat(snapshot => snapshot.order);
+      const nodes = useChat(snapshot => snapshot.nodes);
+      const marker = useRef(null);
+      const controller = useRef(null);
+      useLayoutEffect(() => {
+        controller.current = installMessageArrival(marker.current, sessionId, arrivalSource, { pending, order, inbox, queuedRequests });
+        return () => controller.current?.dispose();
+      }, [sessionId, arrivalSource, queuedRequests]);
+      useLayoutEffect(() => {
+        controller.current?.update({ pending, order, nodes, inbox });
+      }, [sessionId, arrivalSource, queuedRequests, pending, order, nodes, inbox]);
+      return h('span', { ref: marker, hidden: true, 'aria-hidden': 'true' });
+    }
+
     function createSettingsRow(controller) {
       return function AntigravityThemeSettingsRow({ t }) {
         const [prefs, setPrefs] = useState(() => controller.get());
@@ -2837,6 +3910,23 @@ window.__ModuleLoader__.load({
           { key: 'dotRail', title: t('dotRailTitle'), desc: t('dotRailDesc') },
           { key: 'monoSend', title: t('monoSendTitle'), desc: t('monoSendDesc') },
         ];
+
+        const motionItems = ['motionEnabled', 'messageMotion', 'smoothCaret'].map(key => ({
+          key, title: t(`${key}Title`), desc: t(`${key}Desc`),
+        }));
+        const renderItem = (item) => {
+          const checked = Boolean(prefs[item.key]);
+          const disabled = item.key !== 'motionEnabled' && motionItems.includes(item) && !prefs.motionEnabled;
+          return h('div', { key: item.key, className: 'ag-theme-settings-item' },
+            h('div', { className: 'ag-theme-settings-copy' },
+              h('span', { className: 'ag-theme-settings-item-title' }, item.title),
+              h('span', { className: 'ag-theme-settings-item-desc' }, item.desc)),
+            h('button', {
+              type: 'button', role: 'switch', className: 'ag-theme-switch',
+              'aria-checked': checked, 'aria-label': item.title, disabled,
+              onClick: () => { controller.set({ [item.key]: !checked }); },
+            }, h('span', { className: 'ag-theme-switch-thumb', 'aria-hidden': 'true' })));
+        };
 
         return h(
           'div',
@@ -2863,32 +3953,11 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'ag-theme-settings-list' },
-            items.map((item) => {
-              const checked = Boolean(prefs[item.key]);
-              return h(
-                'div',
-                { key: item.key, className: 'ag-theme-settings-item' },
-                h(
-                  'div',
-                  { className: 'ag-theme-settings-copy' },
-                  h('span', { className: 'ag-theme-settings-item-title' }, item.title),
-                  h('span', { className: 'ag-theme-settings-item-desc' }, item.desc),
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    role: 'switch',
-                    className: 'ag-theme-switch',
-                    'aria-checked': checked,
-                    'aria-label': item.title,
-                    onClick: () => { controller.set({ [item.key]: !checked }); },
-                  },
-                  h('span', { className: 'ag-theme-switch-thumb', 'aria-hidden': 'true' }),
-                ),
-              );
-            }),
+            items.map(renderItem),
           ),
+          h('h3', { className: 'ag-theme-motion-heading' }, t('motionTitle')),
+          h('div', { className: 'ag-theme-settings-desc' }, t('motionDesc')),
+          h('div', { className: 'ag-theme-settings-list' }, motionItems.map(renderItem)),
         );
       };
     }
@@ -3039,37 +4108,75 @@ window.__ModuleLoader__.load({
           };
         }, 'antigravity-theme: sidebar width policy');
 
-        // 7. Register official vendor icons for the composer & dropdown model selector.
+        // 7. The session overlay is additive. The native picker owns every interactive slot.
+        ctx.inject?.(['modelDirectories'], (scope) => {
+          scope.effect(() => {
+            let release = null;
+            const sync = ({ modelBrandIcons }) => {
+              if (modelBrandIcons && !release) {
+                release = scope.slots.inject('conversation.input.overlay', () =>
+                  safeRegister(scope, {
+                    name: 'conversation.input.overlay',
+                    id: 'antigravity-model-artwork',
+                    inject: sessionId => ({ hooks: { modelDirectory: scope.modelDirectories.directoryFor(sessionId).store } }),
+                  }, ModelIconStyles));
+              } else if (!modelBrandIcons && release) {
+                release();
+                release = null;
+              }
+            };
+            sync(controller.get());
+            const unsubscribe = controller.subscribe(sync);
+            return () => {
+              unsubscribe();
+              release?.();
+            };
+          }, 'antigravity-theme: model brand icons');
+        });
+
+        // Motion entries share the resident composer lifetime and remain additive.
         ctx.effect(() => {
-          let modelIconDispose = null;
+          const releases = new Map();
+          const sessionQueues = new WeakMap();
 
-          const mountModelIcons = () => {
-            if (modelIconDispose) return;
-            modelIconDispose = ctx.slots.inject('conversation.input.model.label', () =>
-              safeRegister(ctx, { name: 'conversation.input.model.label', priority: -10 }, ModelBrandLabel));
-          };
+          /** Keep only request ids across tab or conversation switches, for the lifetime of this session. */
+          function arrivalProps(sessionId) {
+            const arrivalSource = ctx.get?.('sessions')?.binding(sessionId)?.session;
+            if (!arrivalSource) return {};
+            if (!sessionQueues.has(arrivalSource)) sessionQueues.set(arrivalSource, new Map());
+            return { arrivalSource, queuedRequests: sessionQueues.get(arrivalSource) };
+          }
 
-          const unmountModelIcons = () => {
-            if (!modelIconDispose) return;
-            try {
-              if (typeof modelIconDispose === 'function') modelIconDispose();
-            } catch {
-              // Ignore already-disposed slot entry during shutdown.
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+          const sync = () => {
+            const prefs = controller.get();
+            const active = prefs.motionEnabled && !reduced?.matches && document.visibilityState !== 'hidden';
+            const entries = [
+              ['messageMotion', MessageArrival, arrivalProps],
+              ['smoothCaret', ComposerCaretOverlay],
+            ];
+            for (const [key, component, inject] of entries) {
+              if (active && prefs[key] && !releases.has(key)) {
+                releases.set(key, ctx.slots.inject('conversation.input.overlay', () => safeRegister(ctx, {
+                  name: 'conversation.input.overlay', id: `antigravity-${key}`, inject,
+                }, component)));
+              } else if ((!active || !prefs[key]) && releases.has(key)) {
+                releases.get(key)();
+                releases.delete(key);
+              }
             }
-            modelIconDispose = null;
           };
-
-          if (controller.get().modelBrandIcons) mountModelIcons();
-          const unsub = controller.subscribe((next) => {
-            if (next.modelBrandIcons) mountModelIcons();
-            else unmountModelIcons();
-          });
-
+          sync();
+          const unsubscribe = controller.subscribe(sync);
+          reduced?.addEventListener?.('change', sync);
+          document.addEventListener?.('visibilitychange', sync);
           return () => {
-            unsub();
-            unmountModelIcons();
+            unsubscribe();
+            reduced?.removeEventListener?.('change', sync);
+            document.removeEventListener?.('visibilitychange', sync);
+            for (const release of releases.values()) release();
           };
-        }, 'antigravity-theme: model brand icons');
+        }, 'antigravity-theme: conversation motion');
 
         // 8. Register synchronized live toggles into Settings -> General AND Plugins -> Antigravity theme.
         const SettingsRow = createSettingsRow(controller);

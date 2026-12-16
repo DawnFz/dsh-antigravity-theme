@@ -1,7 +1,7 @@
 {
   "name": "dsh-antigravity-theme",
-  "version": "1.0.6",
-  "description": "Google Antigravity inspired light/dark UI theme for DeepSeek Harness: #FAFAFA/#131313 shell, framed canvas, top titlebar header, 250px sidebar width memory, nested composer with 34 model vendor icons, coral-red stop control, offline Inter/JetBrains Mono fonts, and Antigravity Markdown styling.",
+  "version": "1.0.8",
+  "description": "Google Antigravity 风格的 DSH 主题插件，提供双色界面、悬浮画布、250px 侧栏、模型厂商图标、离线字体、Markdown 排版及实验性会话动效。",
   "icon": "./icon.svg",
   "keywords": [
     "dsh",
