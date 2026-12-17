@@ -1252,6 +1252,12 @@ test('caret overlay follows IME and selection focus while preserving native fall
   const measurement = caret.slice(caret.indexOf('function measure'), caret.indexOf('function startBlink'));
   assert.doesNotMatch(caretStyles, /data-composer-composing/);
   assert.doesNotMatch(measurement, /data-composer-composing|\| composing/);
+  // A hidden absolute layer can extend the scrollport after blur removes the size observer.
+  const setup = caret.slice(caret.indexOf('function installComposerCaret'), caret.indexOf('layer.appendChild(caret)'));
+  const detach = caret.slice(caret.indexOf('function detachFocused()'), caret.indexOf('function sync()'));
+  assert.doesNotMatch(setup, /card\.offset(?:Width|Height)/, 'do not size an unfocused layer on mount');
+  assert.match(measurement, /resizeCaretLayer\(cardWidth, cardHeight\)/, 'restore current dimensions on focus');
+  assert.match(detach, /frames\.cancel\(\)[\s\S]*resizeCaretLayer\(0, 0\)/, 'drop stale dimensions when a remove button takes focus');
   assert.match(caret, /createFocusCaretRange\(selection, editor, doc\)/);
   assert.match(caret, /readCaretRangeRect\(range, selection, editor, view, endKeyed, scaleY\)/);
   assert.match(caret, /const range = createFocusCaretRange/);

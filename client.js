@@ -3280,10 +3280,13 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       const oldHeight = layer.style.height
       const oldActive = layer.getAttribute('data-active')
       const hadActive = layer.hasAttribute('data-active')
-      const initialWidth = card.offsetWidth
-      const initialHeight = card.offsetHeight
-      layer.style.width = `${initialWidth}px`
-      layer.style.height = `${initialHeight}px`
+
+      /** Size the overlay only while the focused editor can keep its clip box up to date. */
+      function resizeCaretLayer(width, height) {
+        layer.style.width = `${width}px`
+        layer.style.height = `${height}px`
+      }
+
       layer.appendChild(caret)
 
       const frames = createCaretFrameQueue(view, paint)
@@ -3359,8 +3362,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         if (cardWidth <= 0 || cardHeight <= 0 || card.getClientRects().length === 0) return null
         if (layer.offsetWidth !== cardWidth || layer.offsetHeight !== cardHeight) {
           // The overlay clips to the new card; its origin is compensated separately in paint().
-          layer.style.width = `${cardWidth}px`
-          layer.style.height = `${cardHeight}px`
+          resizeCaretLayer(cardWidth, cardHeight)
         }
         if (!isAxisAligned()) return null
         const editorTransform = editorStyle.transform
@@ -3490,6 +3492,8 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         pointerDown = false
         endKeyed = false
         clearVisual()
+        // The transparent box would otherwise keep the old scroll extent after attachment removal.
+        resizeCaretLayer(0, 0)
       }
 
       /** Match active listeners to focus, visibility, motion preference, and root setting. */
