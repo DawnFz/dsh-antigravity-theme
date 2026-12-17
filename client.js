@@ -1430,13 +1430,13 @@ window.__ModuleLoader__.load({
   box-shadow: var(--ag-composer-hero-shadow-focus);
 }
 
-/* The card halo occupies the dock's 4px top padding. Split the remaining 4px evenly. */
+/* The 5px outer ring extends 1px past the dock's 4px padding. Leave 2px visible on both sides. */
 ${MAIN_COMPOSER_BAR} {
   padding-bottom: 2px;
 }
 
 ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 :root[data-ag-theme='1'] [data-composer-card] [data-composer-input] {
