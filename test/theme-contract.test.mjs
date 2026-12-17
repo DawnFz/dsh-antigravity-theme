@@ -1018,7 +1018,7 @@ function loadCaretMotionHelpers() {
   const start = source.indexOf('    function mapCaretGeometry(');
   const end = source.indexOf('    /** Styles owned by the additive overlay', start);
   assert.ok(start > 0 && end > start);
-  return vm.runInNewContext(`${source.slice(start, end)}\n({ mapCaretGeometry, createCaretFrameQueue, createFocusCaretRange, readCaretRangeRect, CARET_MOTION_MS, isEmptyComposer })`);
+  return vm.runInNewContext(`${source.slice(start, end)}\n({ mapCaretGeometry, positionCaret, createCaretFrameQueue, createFocusCaretRange, readCaretRangeRect, CARET_MOTION_MS, isEmptyComposer })`);
 }
 
 test('caret range follows Selection.focus for collapsed and active non-collapsed selections', () => {
@@ -1057,7 +1057,7 @@ test('only a genuinely empty composer uses the native caret while keeping the fi
   const source = readText('client.js');
   const paint = source.slice(source.indexOf('    function paint(duration, restart)'), source.indexOf('    function attachFocused()'));
   assert.match(paint, /isEmptyComposer\(editor\)/);
-  assert.match(paint, /caret\.style\.transform[\s\S]*if \(native\) \{[\s\S]*clearVisual\(geometry\)\s+return[\s\S]*layer\.setAttribute\('data-active'/);
+  assert.match(paint, /positionCaret\(caret\.style, geometry, previous, native \? 0 : duration\)[\s\S]*if \(native\) \{[\s\S]*clearVisual\(geometry\)\s+return[\s\S]*layer\.setAttribute\('data-active'/);
   assert.match(source, /function clearVisual\(anchor = null\)[\s\S]*?removeAttribute\('data-active'\)[\s\S]*?previous = anchor\s+stopBlink\(\)/);
 });
 
@@ -1076,6 +1076,24 @@ test('caret range geometry handles empty paragraphs and explicit line breaks', (
   assert.deepEqual({ ...beforeBreak }, { left: 12, right: 12, top: 23, bottom: 40, height: 17 });
   assert.deepEqual({ ...afterBreak }, { left: 12, right: 12, top: 47, bottom: 64, height: 17 });
   assert.equal(afterBreak.top - beforeBreak.top, 24, 'line spacing stays independent of caret height');
+  // Two visual rows of text, two hard breaks, and the final Lexical placeholder.
+  const middle = { left: 18, right: 18, top: 72.5, bottom: 89.5, height: 17 };
+  const last = { ...middle, top: 96.5, bottom: 113.5 };
+  const inner = { ...br, getClientRects: () => [middle] };
+  const managed = { ...br, getClientRects: () => [last], getAttribute: key => key === 'data-lexical-managed-linebreak' ? 'true' : null };
+  const wrapped = {
+    ...paragraph, childNodes: [{ nodeType: 3, data: 'text' }, br, inner, managed], lastChild: managed,
+    getBoundingClientRect: () => ({ left: 12, right: 300, top: 20, bottom: 116, height: 96 }),
+  };
+  const at = focusOffset => readCaretRangeRect(emptyRange, { focusNode: wrapped, focusOffset }, editor, view, false);
+  assert.equal(at(3), last, 'the placeholder occupies the last line after wrapping');
+  assert.equal(at(2), middle, 'returning to a blank line measures the break ahead of the caret');
+  assert.equal(at(4), last, 'normalizing past a managed break must not invent another line');
+  managed.getClientRects = () => [];
+  assert.equal(at(3).top, 95, 'an unmeasurable trailing line is anchored to the bottom');
+  inner.getClientRects = () => [];
+  assert.equal(at(2), null, 'do not guess the position of an unmeasurable interior line');
+
   const selection = { focusNode: paragraph, focusOffset: 0 };
   const fromScreenshot = { left: 55, right: 55, top: 39, bottom: 63, height: 24 };
   const direct = { getClientRects: () => [fromScreenshot] };
@@ -1128,18 +1146,33 @@ test('caret text-edge fallback follows bidi direction and rejects ambiguous mixe
 });
 
 test('caret geometry maps browser zoom and rejects clipped or ambiguous collapsed rectangles', () => {
-  const { mapCaretGeometry } = loadCaretMotionHelpers();
+  const { mapCaretGeometry, positionCaret } = loadCaretMotionHelpers();
   const clip = { left: 100, top: 50, right: 600, bottom: 300 };
   const layer = { left: 80, top: 40, width: 600, height: 280 };
   const rect = { left: 120, right: 120, top: 60, bottom: 84, height: 24 };
   const normal = mapCaretGeometry(rect, clip, layer, 600, 280);
-  assert.equal(normal.x, 40);
-  assert.equal(normal.y, 20);
+  assert.equal(normal.x - normal.originX, 40);
+  assert.equal(normal.y - normal.originY, 20);
   assert.equal(normal.height, 24);
   const scaled = mapCaretGeometry(rect, clip, layer, 300, 140);
-  assert.equal(scaled.x, 20);
-  assert.equal(scaled.y, 10);
+  assert.equal(scaled.x - scaled.originX, 20);
+  assert.equal(scaled.y - scaled.originY, 10);
   assert.equal(scaled.height, 12);
+  const style = {};
+  const initial = positionCaret(style, normal, null, 140);
+  assert.equal(style.transitionDuration, '0ms');
+  const target = mapCaretGeometry({ ...rect, left: 160, right: 160 }, clip, layer, 600, 280);
+  positionCaret(style, target, initial, 140);
+  assert.equal(style.transitionDuration, '140ms');
+  assert.equal(style.transform, 'translate3d(160px, 60px, 0)');
+  const grown = mapCaretGeometry({ ...rect, left: 160, right: 160 }, clip, { ...layer, top: 16, height: 304 }, 600, 304);
+  assert.equal(positionCaret(style, grown, target, 140), target, 'moving the layer must not restart a glide');
+  assert.equal(style.translate, '-80px -16px');
+  assert.equal(style.transform, 'translate3d(160px, 60px, 0)');
+  positionCaret(style, scaled, target, 140);
+  assert.equal(style.transitionDuration, '0ms', 'do not interpolate across different scales');
+  assert.equal(style.translate, '-40px -20px');
+  assert.equal(style.transform, 'translate3d(60px, 30px, 0)');
   for (const patch of [
     { left: 99, right: 99 },
     { left: 601, right: 601 },
@@ -1182,15 +1215,20 @@ test('caret smoothly retargets at the demo cadence for typing, selection, IME an
     frames.schedule();
     assert.deepEqual(tick(), [140, true], 'a layout notification cannot shorten the slide');
   }
-  frames.schedule(false, true, true);
+  frames.scheduleMove();
   assert.deepEqual(tick(), [140, true], 'composition end');
   assert.deepEqual(tick(), [140, false], 'recheck final IME position');
+  frames.scheduleMove(false);
+  frames.scheduleScroll();
+  assert.deepEqual(tick(), [140, false], 'Lexical can wrap and scroll without a native input event');
+  frames.scheduleScroll();
+  assert.deepEqual(tick(), [140, false], 'an auto-scroll one frame later keeps the glide');
   frames.schedule(false, true);
-  frames.schedule(true, false, true);
-  assert.deepEqual(tick(), [0, true], 'scroll wins over movement in the same frame');
+  frames.scheduleScroll();
+  assert.deepEqual(tick(), [0, true], 'manual scrolling still wins over a blink reset');
   frames.cancel();
   assert.equal(queued.size, 0);
-  frames.schedule(false, true, true);
+  frames.scheduleMove();
   tick();
   frames.cancel();
   assert.equal(queued.size, 0, 'blur cancels the composition settling frame');
@@ -1214,14 +1252,22 @@ test('caret overlay follows IME and selection focus while preserving native fall
   const measurement = caret.slice(caret.indexOf('function measure'), caret.indexOf('function startBlink'));
   assert.doesNotMatch(caretStyles, /data-composer-composing/);
   assert.doesNotMatch(measurement, /data-composer-composing|\| composing/);
+  // A hidden absolute layer can extend the scrollport after blur removes the size observer.
+  const setup = caret.slice(caret.indexOf('function installComposerCaret'), caret.indexOf('layer.appendChild(caret)'));
+  const detach = caret.slice(caret.indexOf('function detachFocused()'), caret.indexOf('function sync()'));
+  assert.doesNotMatch(setup, /card\.offset(?:Width|Height)/, 'do not size an unfocused layer on mount');
+  assert.match(measurement, /resizeCaretLayer\(cardWidth, cardHeight\)/, 'restore current dimensions on focus');
+  assert.match(detach, /frames\.cancel\(\)[\s\S]*resizeCaretLayer\(0, 0\)/, 'drop stale dimensions when a remove button takes focus');
   assert.match(caret, /createFocusCaretRange\(selection, editor, doc\)/);
   assert.match(caret, /readCaretRangeRect\(range, selection, editor, view, endKeyed, scaleY\)/);
   assert.match(caret, /const range = createFocusCaretRange/);
   assert.match(caret, /'selectionchange', slide/);
   assert.match(caret, /'input', 'paste', 'compositionstart', 'compositionupdate'/);
-  assert.match(caret, /'compositionend'[\s\S]*frames\.schedule\(false, true, true\)/);
+  assert.match(caret, /const input =[\s\S]*?frames\.scheduleMove\(\)[\s\S]*?'compositionend'\][\s\S]*?addEventListener\(type, input/);
+  assert.match(caret, /'scroll', frames\.scheduleScroll/);
+  assert.match(caretStyles, /transition-property: transform;/);
   assert.match(caret, /pointerDown && !selection\?\.isCollapsed/);
-  assert.match(caret, /previous && !native \? duration : 0/);
+  assert.match(caret, /positionCaret\(caret\.style, geometry, previous, native \? 0 : duration\)/);
   assert.match(caret, /!view\.requestAnimationFrame/, 'guard browsers without frame scheduling');
   assert.doesNotMatch(caret, /geometry\.resize|view\.requestAnimationFrame\s*\(/, 'schedule frames only via the cancellable queue');
   assert.match(caret, /content\.getAttribute\('data-conversation-session'\) !== sessionId/);
