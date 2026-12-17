@@ -571,7 +571,7 @@ window.__ModuleLoader__.load({
   --ag-arch-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6.5C36.6 6.5 40.3 10.2 43.7 18.6L55.4 48.2C57.1 52.5 55.6 56.5 51.9 56.5C48.7 56.5 46.7 54.1 45.1 50.6C42.1 44.2 37.8 39.2 32 39.2C26.2 39.2 21.9 44.2 18.9 50.6C17.3 54.1 15.3 56.5 12.1 56.5C8.4 56.5 6.9 52.5 8.6 48.2L20.3 18.6C23.7 10.2 27.4 6.5 32 6.5Z' fill='black'/%3E%3C/svg%3E");
   --ag-send-arrow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 12.0V4.3'/%3E%3Cpath d='M4.8 7.35Q6.4 5.5 8 4.1Q9.6 5.5 11.2 7.35'/%3E%3C/svg%3E");
   --ag-views-more-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.4 6.2L8 9.8L11.6 6.2'/%3E%3C/svg%3E");
-  --ag-remove-x-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M3.1 3.1L7.9 7.9M7.9 3.1L3.1 7.9'/%3E%3C/svg%3E");
+  --ag-remove-x-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M3.6 3.6L8.4 8.4M8.4 3.6L3.6 8.4'/%3E%3C/svg%3E");
 }
 
 /* Bundled SIL OFL Inter + JetBrains Mono as default UI/code stack (never overrides user Settings > Fonts) */
@@ -1497,11 +1497,11 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
 :root[data-ag-theme='1'][data-ag-composer='1'] [data-composer-card] [data-slot='conversation.input.attachments'] [class*='_imageItem'] button[class*='_remove']::before {
   content: '';
   display: block;
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   background-color: currentColor;
-  -webkit-mask: var(--ag-remove-x-mask) center / 11px 11px no-repeat;
-  mask: var(--ag-remove-x-mask) center / 11px 11px no-repeat;
+  -webkit-mask: var(--ag-remove-x-mask) center / contain no-repeat;
+  mask: var(--ag-remove-x-mask) center / contain no-repeat;
 }
 
 @media (hover: hover) {

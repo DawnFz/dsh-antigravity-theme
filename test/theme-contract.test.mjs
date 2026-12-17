@@ -460,6 +460,11 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssNoComments, /--ag-views-more-mask:\s*url\([^)]*M4\.4 6\.2L8 9\.8L11\.6 6\.2/, 'left view-tabs overflow button must use crisp downward chevron mask');
   assert.match(cssNoComments, /button\[class\*='_viewsMore'\]::before/, 'left view-tabs overflow button must render custom mask icon');
   assert.match(cssNoComments, /button\[class\*='_remove'\]::before\s*\{[^}]*--ag-remove-x-mask/, 'attachment remove badge must use slender cross mask instead of chunky fill icon');
+  assert.match(cssNoComments, /button\[class\*='_remove'\]\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px;/);
+  assert.match(cssNoComments, /button\[class\*='_remove'\]::before\s*\{[^}]*width:\s*12px;[^}]*height:\s*12px;[^}]*center \/ contain no-repeat;/,
+    'even-sized mask leaves an integral 2px inset inside the 16px button');
+  assert.match(cssNoComments, /--ag-remove-x-mask:\s*url\([^)]*viewBox='0 0 12 12'[^)]*M3\.6 3\.6L8\.4 8\.4M8\.4 3\.6L3\.6 8\.4/,
+    'center both diagonals on (6, 6) without enlarging the cross');
   assert.doesNotMatch(cssNoComments, /button\[class\*='_remove'\]:hover\s*\{[^}]*transform:\s*scale\(/, 'attachment remove badge hover must not scale to avoid 1px subpixel jump');
   assert.match(cssNoComments, /\[role='group'\]\[class\*='_rail'\]\s*\{[^}]*padding:\s*7px 7px 1px 1px;/, 'attachment rail must pad top/right so floating remove pill shadow is never clipped');
   assert.match(cssNoComments, /button\[class\*='_primary'\]:has\(> svg > rect\)::before\s*\{[^}]*width:\s*10px;[^}]*height:\s*10px;[^}]*border-radius:\s*1\.5px;/, 'stop button must use pixel-snapped 10x10 coral-red square');
