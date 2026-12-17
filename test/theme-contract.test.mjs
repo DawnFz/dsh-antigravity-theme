@@ -460,6 +460,11 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssNoComments, /--ag-views-more-mask:\s*url\([^)]*M4\.4 6\.2L8 9\.8L11\.6 6\.2/, 'left view-tabs overflow button must use crisp downward chevron mask');
   assert.match(cssNoComments, /button\[class\*='_viewsMore'\]::before/, 'left view-tabs overflow button must render custom mask icon');
   assert.match(cssNoComments, /button\[class\*='_remove'\]::before\s*\{[^}]*--ag-remove-x-mask/, 'attachment remove badge must use slender cross mask instead of chunky fill icon');
+  assert.match(cssNoComments, /button\[class\*='_remove'\]\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px;/);
+  assert.match(cssNoComments, /button\[class\*='_remove'\]::before\s*\{[^}]*width:\s*12px;[^}]*height:\s*12px;[^}]*center \/ contain no-repeat;/,
+    'even-sized mask leaves an integral 2px inset inside the 16px button');
+  assert.match(cssNoComments, /--ag-remove-x-mask:\s*url\([^)]*viewBox='0 0 12 12'[^)]*M3\.6 3\.6L8\.4 8\.4M8\.4 3\.6L3\.6 8\.4/,
+    'center both diagonals on (6, 6) without enlarging the cross');
   assert.doesNotMatch(cssNoComments, /button\[class\*='_remove'\]:hover\s*\{[^}]*transform:\s*scale\(/, 'attachment remove badge hover must not scale to avoid 1px subpixel jump');
   assert.match(cssNoComments, /\[role='group'\]\[class\*='_rail'\]\s*\{[^}]*padding:\s*7px 7px 1px 1px;/, 'attachment rail must pad top/right so floating remove pill shadow is never clipped');
   assert.match(cssNoComments, /button\[class\*='_primary'\]:has\(> svg > rect\)::before\s*\{[^}]*width:\s*10px;[^}]*height:\s*10px;[^}]*border-radius:\s*1\.5px;/, 'stop button must use pixel-snapped 10x10 coral-red square');
@@ -468,7 +473,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssNoComments, /--ag-send-disabled-bg:\s*#e5e6eb;/, 'disabled send button must be visibly light gray in light mode');
   assert.match(cssNoComments, /\[data-composer-card\]\s*\{[^}]*border-radius:\s*18px;/, 'composer card must use 18px Antigravity corner radius');
   const dockRules = cssNoComments.split('}').filter(rule => rule.includes('[data-composer-dock]'));
-  assert.equal(dockRules.length, 2, 'balance the status row by sharing the original 4px bottom clearance');
+  assert.equal(dockRules.length, 2, 'limit the status spacing adjustment to the bar and its direct dock');
   for (const rule of dockRules) {
     assert.ok(rule.includes(":root[data-ag-theme='1'][data-ag-composer='1']"));
     assert.ok(rule.includes("[data-conversation-content][data-conversation-variant='main'][data-content-phase='active']"));
@@ -478,7 +483,16 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
     assert.doesNotMatch(rule, /(?:transform|height|position|gap|padding-inline):/);
   }
   assert.match(dockRules[0], /\{\s*padding-bottom: 2px;\s*$/);
-  assert.match(dockRules[1], /> \[data-composer-dock\]\s*\{\s*margin-top: 2px;\s*$/);
+  assert.match(dockRules[1], /> \[data-composer-dock\]\s*\{\s*margin-top: 3px;\s*$/);
+  // The host supplies 4px of top padding; the outermost stroke, not just the halo, covers 5px.
+  const topGap = Number(dockRules[1].match(/margin-top: (\d+)px/)[1]) + 4;
+  const bottomGap = Number(dockRules[0].match(/padding-bottom: (\d+)px/)[1]);
+  const shadows = [...cssNoComments.matchAll(/--ag-composer-shadow(?:-focus)?:([^;]+);/g)];
+  assert.equal(shadows.length, 4, 'light and dark cards, at rest and focused');
+  for (const [, shadow] of shadows) {
+    const ring = Math.max(...Array.from(shadow.matchAll(/0 0 0 (\d+)px/g), match => Number(match[1])));
+    assert.equal(topGap - ring, bottomGap, 'the visible gaps around the dock must match');
+  }
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] > \[class\*='_rail'\]\s*\{[^}]*border-bottom:\s*1px solid var\(--ag-hairline\);/, 'composer attachment strip must include bottom hairline divider');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] \[class\*='_thumbnail'\]\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/, 'composer attachment thumbnails must use compact 36px footprint');
   assert.match(cssNoComments, /\[data-ag-sidebar-tight='1'\][^\n]*:not\(\[data-sidebar-drawer\]\):not\(\[data-sidebar-collapsed\]\)/, '250..263px tight sidebar CSS must exclude drawer and collapsed frames');
