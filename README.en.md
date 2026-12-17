@@ -17,7 +17,7 @@
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.8`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.9`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -37,7 +37,7 @@ Built with zero runtime dependencies and pure ESM, this plugin integrates with D
   - Replaces the default running whale animation with a levitating arched `A` and neutral graphite/silver shimmer (honoring `prefers-reduced-motion`).
   - Bundles self-hosted SIL OFL 1.1 **Inter Variable** and **JetBrains Mono Variable** (regular & italic) served locally over an anonymous DSH `WebResourceRoute`, overriding only default font stacks while respecting custom choices in Settings → Fonts.
   - Refines chat headings, soft inline-code pills, callout blockquotes, tables, and sticky-safe code blocks; renders user messages as floating elevated cards and styles the turn navigator as minimalist circular dots.
-- **Live Appearance & Experimental Conversation Motion Settings**. The 12 appearance and layout switches and the experimental message and caret controls stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**, with one-click reset and compatibility with `dsh-antigravity-preset` Steps cards, Orchestrator dock and Swarm panel.
+- **Live Appearance & Conversation Motion Settings**. The 12 appearance and layout switches, smooth composer caret and experimental local message arrival settings stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**, with one-click reset and compatibility with `dsh-antigravity-preset` Steps cards, Orchestrator dock and Swarm panel.
 
 ---
 
@@ -90,11 +90,11 @@ The 12 appearance and layout switches below default to `true`. The Conversation 
 
 | Control | Default | Behavior |
 | --- | --- | --- |
-| Enable conversation motion (Experimental) | On | Honors system reduced-motion settings; disables message and caret motion when switched off |
+| Enable conversation motion | On | Honors system reduced-motion settings; disables message and caret motion when switched off |
 | Local message arrival (Experimental) | On | New local text bubbles in the main conversation rise `24px`, scale up slightly and fade in over `320ms`. Queued messages stay still. On automatic delivery, the entrance waits for the previous turn to finish folding and the bubble to settle in view. A message steered from the queue animates on first appearance. Confirmation continues the same animation without replaying it |
-| Smooth composer caret (Experimental) | Off | Typing, IME composition, arrow keys and line changes use a `140ms` glide. Each keystroke redirects the caret from its current position. An empty composer, drag selections and uncertain positions use the native caret |
+| Smooth composer caret | On | Typing, IME composition, arrow keys and line changes use a `140ms` glide. Each keystroke redirects the caret from its current position. An empty composer, drag selections and uncertain positions use the native caret |
 
-Existing preferences receive defaults for new options. System reduced motion, hiding the page or unloading the theme stops conversation motion. Reading earlier messages does not replay their entrance animations.
+Upgrades keep your saved settings. The smooth caret is on by default if you have no saved preference or choose Reset defaults. System reduced motion, hiding the page or unloading the theme stops conversation motion. Reading earlier messages does not replay their entrance animations.
 
 ---
 
@@ -120,7 +120,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.8`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.9`.
 
 ### Option 2: Install from Source Directory
 

@@ -580,49 +580,56 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
     return section.children.flat().map(row => row.children.find(child => child.props.role === 'switch')?.props);
   }
   const motionKeys = ['motionEnabledTitle', 'messageMotionTitle', 'smoothCaretTitle'];
-  for (const [lang, experimental] of [['zh', /实验性/], ['en', /Experimental/]]) {
+  const motionLabels = {
+    zh: ['会话动效', '启用会话动效', '本地消息轻盈入场（实验性）', '输入框平滑光标'],
+    en: ['Conversation motion', 'Enable conversation motion', 'Local message arrival (Experimental)', 'Smooth composer caret'],
+  };
+  for (const [lang, [heading, ...labels]] of Object.entries(motionLabels)) {
     const dict = dicts[lang];
     const settings = SettingsRow({ t: key => dict[key] });
-    assert.match(settings.children.find(child => child.type === 'h3').children[0], experimental);
+    assert.equal(settings.children.find(child => child.type === 'h3').children[0], heading);
+    assert.doesNotMatch(dict.motionDesc, /实验性|experimental/i, 'the group description must not label both effects experimental');
     const switches = motionSwitches(settings);
     assert.equal(switches.length, motionKeys.length, 'only the master, message and caret switches belong here');
     for (const [index, key] of motionKeys.entries()) {
-      assert.match(dict[key], experimental);
+      assert.equal(dict[key], labels[index]);
       assert.equal(switches[index]?.['aria-label'], dict[key]);
     }
-    assert.deepEqual(Array.from(switches, item => item['aria-checked']), [true, true, false]);
+    assert.deepEqual(Array.from(switches, item => item['aria-checked']), [true, true, true]);
     assert.deepEqual(Object.keys(dict).filter(key => /scroll/i.test(key)), []);
   }
+  /** Verify the actual overlays, not just the switch labels. */
+  function assertMotionSlots(message, caret) {
+    assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), message);
+    assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), caret);
+  }
   const [masterSwitch, , caretSwitch] = motionSwitches(tree);
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
+  assertMotionSlots(true, true);
   const messageEntry = activeSlotRegs.get('conversation.input.overlay:antigravity-messageMotion');
   assert.equal(messageEntry.options.name, 'conversation.input.overlay');
   assert.equal(messageEntry.component({ sessionId: 'missing-chat-hook' }), null);
-  reducedMotion.matches = true;
-  for (const notify of mediaListeners) notify();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
-  reducedMotion.matches = false;
-  for (const notify of mediaListeners) notify();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
-  fakeDocument.visibilityState = 'hidden';
-  documentListeners.get('visibilitychange')();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
-  fakeDocument.visibilityState = 'visible';
-  documentListeners.get('visibilitychange')();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), true);
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
+  for (const reduced of [true, false]) {
+    reducedMotion.matches = reduced;
+    for (const notify of mediaListeners) notify();
+    assertMotionSlots(!reduced, !reduced);
+  }
+  for (const state of ['hidden', 'visible']) {
+    fakeDocument.visibilityState = state;
+    documentListeners.get('visibilitychange')();
+    assertMotionSlots(state === 'visible', state === 'visible');
+  }
   caretSwitch.onClick();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), true);
-  reducedMotion.matches = true;
-  for (const notify of mediaListeners) notify();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
-  reducedMotion.matches = false;
-  for (const notify of mediaListeners) notify();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), true);
+  assertMotionSlots(true, false);
+  const currentSwitches = () => motionSwitches(SettingsRow({ t: key => dicts.zh[key] }));
+  currentSwitches()[2].onClick();
+  assertMotionSlots(true, true);
   masterSwitch.onClick();
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
-  const disabledMotion = motionSwitches(SettingsRow({ t: key => dicts.zh[key] }));
-  assert.deepEqual(Array.from(disabledMotion, item => item.disabled), [false, true, true]);
+  assertMotionSlots(false, false);
+  assert.deepEqual(Array.from(currentSwitches(), item => item.disabled), [false, true, true]);
+  currentSwitches()[0].onClick();
+  assertMotionSlots(true, true);
+  currentSwitches()[2].onClick();
+  assertMotionSlots(true, false);
   const cleanBrandSwitch = listNode.children[0][0].children[1];
   const modelIconsSwitch = listNode.children[0][6].children[1];
   const iconsSwitch = listNode.children[0][7].children[1];
@@ -646,6 +653,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
 
   const resetBtn = tree.children[0].children[1];
   resetBtn.props.onClick();
+  assertMotionSlots(true, true);
   assert.equal(attrs.get('data-ag-clean-brand'), '1');
   assert.equal(attrs.get('data-ag-model-icons'), '1');
   assert.equal(attrs.get('data-ag-icons'), '1');
@@ -667,8 +675,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.equal(activeSlotRegs.has('conversation.hero.frame:pixel-whale'), false);
   assert.equal(activeSlotRegs.has('sidebar.brand.mark:single'), false);
   assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), false);
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), false);
-  assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), false);
+  assertMotionSlots(false, false);
   for (const sym of spriteSymbols) {
     assert.equal(sym.getAttribute('data-orig'), 'yes', `expected ${sym.id} to restore verbatim on dispose`);
   }
@@ -1306,17 +1313,18 @@ test('saved preferences from earlier versions receive motion defaults while expl
   const readerEnd = source.indexOf('    function writeStoredPrefs(', readerStart);
   assert.ok(defaultsStart > 0 && defaultsEnd > defaultsStart && readerStart > 0 && readerEnd > readerStart);
   const script = `${source.slice(defaultsStart, defaultsEnd)}\nconst STORAGE_KEY = 'test-prefs';\n${source.slice(readerStart, readerEnd)}\nreadStoredPrefs()`;
-  for (const raw of [null, '{"cleanBrand":false}', '{"messageMotion":"invalid"}', '{malformed']) {
-    const prefs = vm.runInNewContext(script, { window: { localStorage: { getItem: () => raw } } });
+  const read = raw => vm.runInNewContext(script, { window: { localStorage: { getItem: () => raw } } });
+  for (const raw of [null, '{"cleanBrand":false}', '{"messageMotion":"invalid"}', '{"smoothCaret":"false"}', '{malformed']) {
+    const prefs = read(raw);
     assert.equal(prefs.motionEnabled, true);
     assert.equal(prefs.messageMotion, true);
-    assert.equal(prefs.smoothCaret, false);
+    assert.equal(prefs.smoothCaret, true);
     if (raw === '{"cleanBrand":false}') assert.equal(prefs.cleanBrand, false);
   }
-  const chosen = vm.runInNewContext(script, {
-    window: { localStorage: { getItem: () => '{"motionEnabled":false,"messageMotion":false,"smoothCaret":true}' } },
-  });
-  assert.equal(chosen.motionEnabled, false);
-  assert.equal(chosen.messageMotion, false);
-  assert.equal(chosen.smoothCaret, true);
+  for (const smoothCaret of [false, true]) {
+    const chosen = read(JSON.stringify({ motionEnabled: false, messageMotion: false, smoothCaret }));
+    assert.equal(chosen.motionEnabled, false);
+    assert.equal(chosen.messageMotion, false);
+    assert.equal(chosen.smoothCaret, smoothCaret);
+  }
 });

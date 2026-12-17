@@ -2,6 +2,19 @@
 
 All notable changes to `dsh-antigravity-theme` are documented in this file.
 
+## [1.0.9] - 2026-12-17
+
+### Changed
+
+- **输入框平滑光标**移除「实验性」标记，并改为默认开启。升级时保留已保存的开关状态。「会话动效」分组中，仅「本地消息轻盈入场」保留「实验性」标记。
+
+### Fixed
+
+- **平滑光标换行错位与回弹**：修复文本自动折行后按 `Shift+Enter` 时，光标可能停在上一行、实际输入却落在下一行的问题。同时修复输入框增高时光标先上弹再滑回的现象。（[PR #1](https://github.com/DawnFz/dsh-antigravity-theme/pull/1)）
+- **删除图片后底部留白**：修复启用平滑光标时，点击 `×` 删除最后一张图片后，输入区底部可能残留空白的问题。（[PR #1](https://github.com/DawnFz/dsh-antigravity-theme/pull/1)）
+- **底部统计栏间距**：将主会话输入框下方的统计栏下移 `1px`，使统计按钮的悬停背景与输入框外圈、画布底边之间的留白一致。（[PR #2](https://github.com/DawnFz/dsh-antigravity-theme/pull/2)）
+- **图片删除图标居中**：修正图片缩略图上 `×` 图标的轻微偏移，保持按钮大小和点击范围不变。（[PR #2](https://github.com/DawnFz/dsh-antigravity-theme/pull/2)）
+
 ## [1.0.8] - 2026-12-16
 
 ### Added
