@@ -2897,7 +2897,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       return children ?? null;
     }
 
-    /** Map a single visible caret rect into the overlay's local coordinates. */
+    /** Separate the animated viewport point from the non-animated layer origin, in local CSS units. */
     function mapCaretGeometry(rect, clip, layer, width, height) {
       const values = [rect.left, rect.top, rect.right, rect.bottom, rect.height,
         clip.left, clip.right, clip.top, clip.bottom, layer.left, layer.top, layer.width, layer.height, width, height]
@@ -2909,7 +2909,10 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       if (rect.right - rect.left > 2 * scaleX || rect.right < rect.left
           || rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5
           || rect.top < clip.top - 0.5 || rect.bottom > clip.bottom + 0.5) return null
-      return { x: (rect.left - layer.left) / scaleX, y: (rect.top - layer.top) / scaleY, height: rect.height / scaleY }
+      return {
+        x: rect.left / scaleX, y: rect.top / scaleY, height: rect.height / scaleY,
+        originX: layer.left / scaleX, originY: layer.top / scaleY, scaleX, scaleY,
+      }
     }
 
     /** Check that a rectangle can describe a visible caret line. */
@@ -2938,7 +2941,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       }
     }
 
-    /** Read a unique visible rectangle from a DOM Range. */
+    /** Read a unique visible rectangle from a DOM Range or a line-break element. */
     function readRangeRect(range) {
       try {
         const rects = range.getClientRects()
@@ -3024,10 +3027,11 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         direction: readTextDirection(node, offset, side),
       }
       if (node?.nodeType !== 1) return {}
+      if (node.tagName === 'BR') return side === 'next' ? { breakNode: node } : {}
       const child = node.childNodes[side === 'previous' ? offset - 1 : offset]
       if (!child) return {}
       if (child.nodeType === 1 && child.tagName === 'BR') {
-        return { breakNode: child, breakPosition: side === 'previous' ? 'after' : 'before' }
+        return { breakNode: child }
       }
       if (child.nodeType === 1 && child.getAttribute('contenteditable') === 'false') return { atomic: true }
       if (child.nodeType === 1 && child.tagName === 'P' && child.textContent === '') return { paragraph: child }
@@ -3078,40 +3082,41 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       return { left: rect.left, right: rect.right, top, bottom: top + height, height }
     }
 
-    /** Locate the empty line at its full line pitch, then size the caret to the font. */
-    function paragraphCaretRect(paragraph, selection, view, breakNode, breakPosition, scaleY) {
-      if (!paragraph || paragraph.tagName !== 'P') return null
-      const box = paragraph.getBoundingClientRect()
-      if (![box.left, box.right, box.top, box.bottom, box.height].every(Number.isFinite) || box.height <= 0) return null
+    /** A trailing Lexical placeholder occupies the last line, but does not create another one. */
+    function isManagedBreak(node) {
+      return node?.tagName === 'BR' && node.getAttribute?.('data-lexical-managed-linebreak') === 'true'
+    }
+
+    /** Select the BR itself if it has no usable element box. Never alter the editor selection. */
+    function readBreakRect(marker) {
+      const rect = readRangeRect(marker)
+      if (rect) return rect
+      const range = marker.ownerDocument?.createRange()
+      if (!range || !marker.parentNode) return null
+      range.selectNode(marker)
+      return readRangeRect(range)
+    }
+
+    /** Measure the break on the current line, never the one ending the previous line. */
+    function paragraphCaretRect(paragraph, marker, view, scaleY) {
+      if (paragraph?.tagName !== 'P' || (!marker && paragraph.textContent)) return null
       const style = view.getComputedStyle(paragraph)
-      let breaks = 0
-      for (const child of paragraph.childNodes) if (child.nodeType === 1 && child.tagName === 'BR') breaks += 1
-      let lineHeight = Number.parseFloat(style.lineHeight) * scaleY
-      if (!(lineHeight > 0)) lineHeight = Number.parseFloat(style.fontSize) * 1.2 * scaleY
-      if (!(lineHeight > 0)) lineHeight = box.height / Math.max(1, breaks + 1)
-      let line = 0
-      if (selection.focusNode === paragraph) {
-        const end = Math.min(selection.focusOffset, paragraph.childNodes.length)
-        for (let index = 0; index < end; index += 1) {
-          const child = paragraph.childNodes[index]
-          if (child.nodeType === 1 && child.tagName === 'BR') line += 1
-        }
-      } else if (breakNode?.parentElement === paragraph) {
-        let found = false
-        for (const child of paragraph.childNodes) {
-          if (child === breakNode) {
-            if (breakPosition === 'after') line += 1
-            found = true
-            break
-          }
-          if (child.nodeType === 1 && child.tagName === 'BR') line += 1
-        }
-        if (!found) return null
+      if (marker) {
+        const rect = readBreakRect(marker)
+        if (rect) return caretFromLineBox(rect, style, scaleY)
       }
-      const top = box.top + line * lineHeight
-      if (top < box.top - 0.5 || top + lineHeight > box.bottom + 1) return null
+
+      // Without a BR box only the paragraph edges are known. Never count breaks through soft wraps.
+      const leading = marker && marker === paragraph.childNodes[0]
+      const trailing = isManagedBreak(marker) && marker === paragraph.lastChild
+      if (!leading && !trailing && !isEmptyComposer(paragraph)) return null
+      if (paragraph.firstChild?.getAttribute?.('contenteditable') === 'false') return null
+      const box = paragraph.getBoundingClientRect()
+      const pitch = Number.parseFloat(style.lineHeight) * scaleY
+      if (!isCaretRect(box) || !(pitch > 0) || pitch > box.height + 0.5) return null
       const x = style.direction === 'rtl' ? box.right : box.left
-      return caretFromLineBox({ left: x, right: x, top, bottom: top + lineHeight, height: lineHeight }, style, scaleY)
+      const top = leading ? box.top : box.bottom - pitch
+      return caretFromLineBox({ left: x, right: x, top, bottom: top + pitch, height: pitch }, style, scaleY)
     }
 
     /** Measure the active Selection focus, including safe empty-line and BR fallbacks. */
@@ -3142,16 +3147,26 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       if (before) return before
       if (after) return after
       if (previous.atomic || next.atomic) return null
-      const breakCandidate = next.breakNode ? next : previous.breakNode ? previous : null
-      const paragraph = breakCandidate?.breakNode?.parentElement?.tagName === 'P'
-        ? breakCandidate.breakNode.parentElement
-        : previous.paragraph ?? next.paragraph ?? caretParagraph(node, editor)
-      if (breakCandidate) {
-        return paragraphCaretRect(paragraph, selection, view, breakCandidate.breakNode, breakCandidate.breakPosition, scaleY)
+      // A mouse placement can resolve to either side of the last managed BR.
+      const marker = next.breakNode ?? (isManagedBreak(previous.breakNode) ? previous.breakNode : null)
+      const paragraph = marker?.parentElement ?? previous.paragraph ?? next.paragraph ?? caretParagraph(node, editor)
+      return paragraphCaretRect(paragraph, marker, view, scaleY)
+    }
+
+    /** Move the origin instantly, and let CSS retarget only the viewport-space glide. */
+    function positionCaret(style, geometry, previous, duration) {
+      // Only transform transitions. A separate translate cancels a moving card even mid-glide.
+      style.translate = `${-geometry.originX}px ${-geometry.originY}px`
+      style.height = `${geometry.height}px`
+      const canSlide = duration > 0 && previous
+        && previous.scaleX === geometry.scaleX && previous.scaleY === geometry.scaleY
+      // Compare with the last submitted target, not each noisy sample in succession.
+      if (canSlide && Math.abs(previous.x - geometry.x) < 0.25 && Math.abs(previous.y - geometry.y) < 0.25) {
+        return previous
       }
-      if (!paragraph || paragraph.textContent !== '') return null
-      if ([...paragraph.childNodes].some(child => child.nodeType === 1 && child.getAttribute('contenteditable') === 'false')) return null
-      return paragraphCaretRect(paragraph, selection, view, null, null, scaleY)
+      style.transitionDuration = `${canSlide ? duration : 0}ms`
+      style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0)`
+      return geometry
     }
 
     const CARET_MOTION_MS = 140
@@ -3161,34 +3176,48 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       let frame = null
       let direct = false
       let restart = false
-      let settle = false
+      let scrolled = false
+      let moving = false
+      let settlingMove = false
 
       /** Release the queued frame and all hints from the previous focus lifetime. */
       function cancel() {
         if (frame !== null) view.cancelAnimationFrame(frame)
         frame = null
-        direct = restart = settle = false
+        direct = restart = scrolled = moving = settlingMove = false
       }
 
-      /** A scroll or viewport resize wins over input in the same frame. */
-      function schedule(immediate = false, blink = false, recheck = false) {
+      /** An explicit focus or viewport reset wins over input in the same frame. */
+      function schedule(immediate = false, blink = false) {
         direct ||= immediate
         restart ||= blink
-        settle ||= recheck
         if (frame === null) frame = view.requestAnimationFrame(flush)
       }
 
-      /** Recheck the final IME or pointer position without losing a subsequent typing event. */
-      function flush() {
-        const duration = direct ? 0 : CARET_MOTION_MS
-        const resetBlink = restart
-        const again = settle
-        frame = null
-        direct = restart = settle = false
-        if (again) schedule()
-        paint(duration, resetBlink)
+      /** Follow manual scrolls immediately, including when a keyup only resets blinking. */
+      function scheduleScroll() {
+        scrolled = true
+        schedule()
       }
-      return { schedule, cancel }
+
+      /** Preserve a glide when an edit or pointer placement scrolls the input into view. */
+      function scheduleMove(blink = true) {
+        moving = true
+        schedule(false, blink)
+      }
+
+      /** The scroll event can land one frame after the edit that triggered it. */
+      function flush() {
+        const snap = direct || (scrolled && !moving && !settlingMove)
+        const resetBlink = restart
+        const again = scrolled || moving
+        settlingMove = moving
+        frame = null
+        direct = restart = scrolled = moving = false
+        if (again) schedule()
+        paint(snap ? 0 : CARET_MOTION_MS, resetBlink)
+      }
+      return { schedule, scheduleMove, scheduleScroll, cancel }
     }
 
     /** Styles owned by the additive overlay component; the editor receives no marker. */
@@ -3243,6 +3272,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
 
       const preference = view.matchMedia('(prefers-reduced-motion: reduce)')
       const caret = doc.createElement('span')
+      if (!('translate' in caret.style)) return () => {}
       caret.setAttribute('data-ag-caret', '')
       caret.setAttribute('aria-hidden', 'true')
       caret.style.opacity = '1'
@@ -3328,7 +3358,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         const cardHeight = card.offsetHeight
         if (cardWidth <= 0 || cardHeight <= 0 || card.getClientRects().length === 0) return null
         if (layer.offsetWidth !== cardWidth || layer.offsetHeight !== cardHeight) {
-          // A wrap can grow the composer. Retain the current transform so the next line slides into view.
+          // The overlay clips to the new card; its origin is compensated separately in paint().
           layer.style.width = `${cardWidth}px`
           layer.style.height = `${cardHeight}px`
         }
@@ -3382,11 +3412,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
           return
         }
         const native = isEmptyComposer(editor)
-        if (native || !previous || previous.x !== geometry.x || previous.y !== geometry.y || previous.height !== geometry.height) {
-          caret.style.height = `${geometry.height}px`
-          caret.style.transitionDuration = `${previous && !native ? duration : 0}ms`
-          caret.style.transform = `translate3d(${geometry.x}px, ${geometry.y}px, 0)`
-        }
+        previous = positionCaret(caret.style, geometry, previous, native ? 0 : duration)
         if (native) {
           // Keep the invisible overlay parked at the line start for the first keystroke.
           clearVisual(geometry)
@@ -3395,7 +3421,6 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         caret.style.backgroundColor = geometry.color
         layer.setAttribute('data-active', '')
         if (blink === null || restart || blink.playState === 'idle' || blink.playState === 'finished') startBlink()
-        previous = { x: geometry.x, y: geometry.y, height: geometry.height }
       }
 
       /** Keep the browser's editor and selection authoritative while moving only our own caret. */
@@ -3407,15 +3432,11 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         const slide = () => frames.schedule(false, true)
         const input = () => {
           endKeyed = false
-          slide()
+          frames.scheduleMove()
         }
-        for (const type of ['input', 'paste', 'compositionstart', 'compositionupdate']) {
+        for (const type of ['input', 'paste', 'compositionstart', 'compositionupdate', 'compositionend']) {
           editor.addEventListener(type, input, options)
         }
-        editor.addEventListener('compositionend', () => {
-          endKeyed = false
-          frames.schedule(false, true, true)
-        }, options)
         editor.addEventListener('keydown', event => {
           if (event.isComposing || event.key === 'Process') return
           endKeyed = event.key === 'End' && !event.ctrlKey && !event.metaKey && !event.altKey
@@ -3428,20 +3449,22 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         const releasePointer = () => {
           if (!pointerDown) return
           pointerDown = false
-          frames.schedule(false, true, true)
+          frames.scheduleMove()
         }
         for (const type of ['pointerup', 'pointercancel']) {
           doc.addEventListener(type, releasePointer, { ...options, capture: true })
         }
         doc.addEventListener('selectionchange', slide, options)
-        scroll.addEventListener('scroll', () => frames.schedule(true, false, true), { ...options, passive: true })
+        scroll.addEventListener('scroll', frames.scheduleScroll, { ...options, passive: true })
         view.addEventListener('resize', direct, { ...options, passive: true })
         view.visualViewport?.addEventListener('resize', direct, { ...options, passive: true })
 
-        mutationObserver = new view.MutationObserver(() => {
+        mutationObserver = new view.MutationObserver(records => {
           if (editor.getAttribute('contenteditable') !== 'true' || editor.hasAttribute('data-composer-chip-selected')
               || (layer.hasAttribute('data-active') && isEmptyComposer(editor))) clearVisual()
-          frames.schedule()
+          // Lexical handles Shift+Enter itself, so the edit may have no native input event.
+          if (records.some(record => record.type !== 'attributes')) frames.scheduleMove(false)
+          else frames.schedule()
         })
         mutationObserver.observe(editor, {
           subtree: true, childList: true, characterData: true, attributes: true,
