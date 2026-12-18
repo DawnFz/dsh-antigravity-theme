@@ -498,6 +498,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssNoComments, /\[data-ag-sidebar-tight='1'\][^\n]*:not\(\[data-sidebar-drawer\]\):not\(\[data-sidebar-collapsed\]\)/, '250..263px tight sidebar CSS must exclude drawer and collapsed frames');
   assert.match(cssNoComments, /\[class\*='_sidebarCol'\] > \[data-slot='sidebar'\] > \[class\*='_root'\]:not\(\[class\*='_collapsed'\]\)/, 'expanded sidebar rules must target direct SidebarRoot only so Menu._root never leaks into collapsed rail');
   assert.match(cssNoComments, /\[data-model-menu\]:not\(\[class\*='_settingsMenu'\]\)/, 'left-placed model menu must left-align to trigger without affecting settings model menu');
+  assert.match(cssNoComments, /\[data-model-menu\]\[class\*='_settingsMenu'\]\[role='menu'\]\s*\{[^}]*width:\s*fit-content;[^}]*min-width:\s*min\(300px, calc\(100vw - 24px\)\);[^}]*max-width:\s*min\(420px, calc\(100vw - 24px\)\);/, 'root model menu must fit host/plugin labels between 300px and the native 420px cap');
   assert.match(cssText, /\[data-chat-flow\] \[class\*='_bubble'\]:not\(\[class\*='_bubbleWidth'\]\):not\(\[role='tooltip'\]\)/, 'user bubble rule must exclude bubbleWidth wrapper AND inline Tooltip._bubble');
   assert.match(cssText, /\[data-row-key\]:not\(\[data-row-key='empty'\]\)/, 'sidebar row height must exclude emptyState');
   assert.match(cssText, /\[data-chat-flow\] \.md-code-block/, 'code block styling must target .md-code-block');

@@ -1821,6 +1821,13 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
   width: min(300px, calc(100vw - 24px));
 }
 
+/* Root menu grows with host/plugin labels up to the native cap; detail panes keep the fixed width. */
+:root[data-ag-theme='1'] ${MODEL_MENU}[class*='_settingsMenu'][role='menu'] {
+  width: fit-content;
+  min-width: min(300px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px));
+}
+
 /* Keep the model and effort lists aligned to the left-hand trigger. */
 :root[data-ag-theme='1'][data-ag-composer='1'] ${MODEL_MENU}:not([class*='_settingsMenu']) {
   left: max(12px, anchor(left));

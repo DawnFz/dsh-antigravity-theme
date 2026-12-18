@@ -5,19 +5,55 @@
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-expanded.png" alt="Antigravity theme expanded sidebar and bottom-docked four-sided composer" width="100%" />
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-home.png" alt="Antigravity theme in light mode: expanded sidebar on the new-session home with the four-sided nested composer" width="100%" />
       <br />
-      <sub><b>Expanded Sidebar</b> · 250px Minimal Chrome + Nested Composer + Vendor Marks</sub>
+      <sub><b>Light · New session home</b> · 250px Minimal Chrome + Nested Composer + Vendor Marks</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-light-collapsed.png" alt="Antigravity theme collapsed sidebar and top titlebar header layout" width="100%" />
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-dark-home.png" alt="Antigravity theme in dark mode: expanded sidebar on the new-session home with the four-sided nested composer" width="100%" />
       <br />
-      <sub><b>Collapsed Sidebar</b> · Fixed Top-Left Arch Mark + Framed Workspace Canvas</sub>
+      <sub><b>Dark · New session home</b> · Deep Canvas + Clear Borders + Nested Composer</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-3-light-collapsed.png" alt="Antigravity theme in light mode: collapsed sidebar and top titlebar header layout" width="100%" />
+      <br />
+      <sub><b>Light · Collapsed sidebar</b> · Fixed Top-Left Arch Mark + Framed Workspace Canvas</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-4-dark-collapsed.png" alt="Antigravity theme in dark mode: collapsed sidebar and top titlebar header layout" width="100%" />
+      <br />
+      <sub><b>Dark · Collapsed sidebar</b> · Collapsed Icon Rail + Top Titlebar Header</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-5-light-progress.png" alt="Antigravity theme in light mode: step cards, thinking state and sticky composer during a conversation" width="100%" />
+      <br />
+      <sub><b>Light · Conversation in progress</b> · Step Cards + Thinking State + Sticky Composer</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-6-dark-progress.png" alt="Antigravity theme in dark mode: step cards, thinking state and sticky composer during a conversation" width="100%" />
+      <br />
+      <sub><b>Dark · Conversation in progress</b> · Dark Bubbles + Step-Card Hierarchy</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-7-light-answer.png" alt="Antigravity theme in light mode: Markdown answer with inline code and the bottom status dock" width="100%" />
+      <br />
+      <sub><b>Light · Final answer</b> · Markdown Typography + Inline Code + Bottom Status Dock</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-8-dark-answer.png" alt="Antigravity theme in dark mode: Markdown answer with inline code and the bottom status dock" width="100%" />
+      <br />
+      <sub><b>Dark · Final answer</b> · Dark Code Highlighting + Status Statistics</sub>
     </td>
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.9`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.10`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -120,7 +156,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.9`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.10`.
 
 ### Option 2: Install from Source Directory
 

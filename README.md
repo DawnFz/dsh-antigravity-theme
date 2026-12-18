@@ -5,19 +5,55 @@
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-expanded.png" alt="Antigravity 主题侧栏展开态与底部四边嵌套输入框" width="100%" />
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-1-light-home.png" alt="Antigravity 主题浅色模式：侧栏展开的新会话首页与底部四边嵌套输入框" width="100%" />
       <br />
-      <sub><b>侧栏展开态</b> · 250px 极简侧栏 + 四边嵌套输入框 + 厂商图标</sub>
+      <sub><b>浅色 · 新会话首页</b> · 250px 极简侧栏 + 四边嵌套输入框 + 厂商图标</sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-light-collapsed.png" alt="Antigravity 主题侧栏折叠态与顶部标题栏布局" width="100%" />
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-2-dark-home.png" alt="Antigravity 主题深色模式：侧栏展开的新会话首页与底部四边嵌套输入框" width="100%" />
       <br />
-      <sub><b>侧栏折叠态</b> · 顶栏 A 标志固定对齐 + 纯净悬浮工作区画布</sub>
+      <sub><b>深色 · 新会话首页</b> · 深色画布、边框层次与四边嵌套输入框</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-3-light-collapsed.png" alt="Antigravity 主题浅色模式：侧栏折叠与顶部标题栏布局" width="100%" />
+      <br />
+      <sub><b>浅色 · 侧栏折叠</b> · 顶栏品牌标志固定对齐 + 纯净悬浮工作区画布</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-4-dark-collapsed.png" alt="Antigravity 主题深色模式：侧栏折叠与顶部标题栏布局" width="100%" />
+      <br />
+      <sub><b>深色 · 侧栏折叠</b> · 折叠图标轨与顶部标题栏布局</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-5-light-progress.png" alt="Antigravity 主题浅色模式：会话过程中的步骤卡片、思考状态与底部粘性输入区" width="100%" />
+      <br />
+      <sub><b>浅色 · 会话过程</b> · 步骤卡片 + 思考状态 + 底部粘性输入区</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-6-dark-progress.png" alt="Antigravity 主题深色模式：会话过程中的步骤卡片、思考状态与底部粘性输入区" width="100%" />
+      <br />
+      <sub><b>深色 · 会话过程</b> · 深色消息气泡与步骤卡片层次</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-7-light-answer.png" alt="Antigravity 主题浅色模式：Markdown 回答结果与底部状态栏" width="100%" />
+      <br />
+      <sub><b>浅色 · 回答结果</b> · Markdown 排版 + 行内代码 + 底部状态栏</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/DawnFz/dsh-antigravity-theme/main/assets/screenshot-8-dark-answer.png" alt="Antigravity 主题深色模式：Markdown 回答结果与底部状态栏" width="100%" />
+      <br />
+      <sub><b>深色 · 回答结果</b> · 深色代码高亮与底部状态统计</sub>
     </td>
   </tr>
 </table>
 
-为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.0.9`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
+为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.0.10`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
 
 本插件以零外部运行时依赖、纯 ESM 方式接入 DSH 的官方 `--dsw-*` Token 层、客户端 UI 槽位与宿主 Web 资源路由，在保持 DSH 原生交互与无障碍能力不变的前提下，重塑窗口外壳、顶栏会话标题、侧栏宽度记忆、底部嵌套输入框、34 组模型厂商矢量图标、离线字体与 Markdown 阅读排版，并在禁用或卸载时完整清理所有样式与运行时挂载。
 
@@ -120,7 +156,7 @@ dsh plugin add dsh-antigravity-theme
 或在 DSH 客户端左侧 **插件市场 → 主题** 分区搜索 `dsh-antigravity-theme` 一键安装并启用。
 
 > [!TIP]
-> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.0.9`。
+> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.0.10`。
 
 ### 方式二：通过源码目录安装
 
