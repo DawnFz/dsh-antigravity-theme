@@ -549,11 +549,19 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(iconCss, /data-model-id="gemini-2\.5-pro"/);
   assert.doesNotMatch(iconCss, /my-custom-7b/, 'unknown brands should keep an undecorated label');
   assert.match(iconCss, /data-ag-model-icons='1'/);
-  assert.match(iconCss, /background: url\("data:image\/svg\+xml,/);
+  assert.match(iconCss, /--ag-model-icon-deepseek: url\("data:image\/svg\+xml,/);
   assert.match(iconCss, /color%3D%22%23?18181b/);
   assert.match(darkIcons.children[0], /color%3D%22%23?f2f2f5/);
   assert.doesNotMatch(iconCss, /ag-model-label|ag-model-brand-icon/, 'the decoration must not replace the winning label output');
   assert.equal(lightIcons.props['data-ag-model-artwork'], '');
+  assert.doesNotMatch(iconCss, /display:\s*inline-block|vertical-align:\s*middle/, 'vendor artwork must not change the label baseline or box formatting');
+  assert.match(iconCss, /button\[aria-haspopup='menu'\]:not\(\[data-model-compact\] \*\):has\(> \[class\*='_triggerLabel'\] > :is\(\[data-provider-id="openrouter"\]\[data-model-id="deepseek-v4\.1-flash"\]\)\)::before/);
+  assert.match(iconCss, /flex:\s*0 0 15px;[\s\S]*?inline-size:\s*15px;[\s\S]*?block-size:\s*15px;/);
+  assert.match(iconCss, /margin-block-start:\s*5\.5px;[\s\S]*?margin-inline-end:\s*1px;/);
+  assert.match(iconCss, /background-image:\s*var\(--ag-model-icon-deepseek\);/);
+  assert.match(iconCss, /padding-block-start:\s*1px;/, 'the icon and native label metrics must shift together inside the button');
+  assert.match(iconCss, /button\[role='menuitem'\][\s\S]*?> \[class\*='_cellValue'\] \{[\s\S]*?padding-inline-end:\s*21px;[\s\S]*?background-position:\s*right calc\(50% - 0\.5px\);/);
+  assert.match(iconCss, /button\[role='menuitemradio'\][\s\S]*?> \[class\*='_optionCopy'\] > \[class\*='_modelName'\] \{[\s\S]*?padding-inline-start:\s*21px;[\s\S]*?background-position:\s*left calc\(50% - 0\.5px\);/);
 
   // CleanHeroFrame HOC MUST preserve children
   const CleanHeroFrame = activeSlotRegs.get('conversation.hero.frame:pixel-whale').component;
