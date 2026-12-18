@@ -483,7 +483,6 @@ window.__ModuleLoader__.load({
     const MODEL_LIST = `${MODEL_MENU}:not([class*='_settingsMenu']) > [class*='_groups']`;
     const MODEL_ROW = `${MODEL_LIST} button[role='menuitemradio']`;
     const MODEL_CELL = `${MODEL_MENU} > button[role='menuitem']`;
-    const MODEL_LABEL = `:is(${MODEL_BUTTON} > [class*='_triggerLabel'] > span, ${MODEL_CELL} > [class*='_cellValue'] > span, ${MODEL_ROW} > [class*='_optionCopy'] > [class*='_modelName'] > span)[data-provider-id][data-model-id]`;
 
     /**
      * Sculpted Antigravity-inspired skin stylesheet.
@@ -2716,7 +2715,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       return null;
     }
 
-    /** Restrict artwork to the host wrapper, outside the winning label component. */
+    /** Restrict artwork to native chrome beside the winning label component. */
     function buildModelIconCss(groups, scheme, uid) {
       const byBrand = new Map();
       for (const group of groups) {
@@ -2734,15 +2733,54 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
       for (const [brand, pairs] of byBrand) {
         const { vb, body } = MODEL_BRAND_ICONS[brand];
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" color="${color}" fill="none">${body.replaceAll('__UID__', uid)}</svg>`;
-        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_LABEL}:is(${pairs.join(',')}) {
-  display: inline-block;
+        const labels = `:is(${pairs.join(',')})`;
+        const artwork = `--ag-model-icon-${brand}`;
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] {
+  ${artwork}: url("data:image/svg+xml,${encodeURIComponent(svg)}");
+}`);
+        // The trigger owns a flex box; its pseudo-element is a dedicated icon
+        // item, so neither the label text nor plugin-provided badges are boxed.
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_BUTTON}:not([data-model-compact] *):has(> [class*='_triggerLabel'] > ${labels})::before {
+  content: '';
+  display: block;
+  flex: 0 0 15px;
+  inline-size: 15px;
+  block-size: 15px;
+  align-self: flex-start;
+  margin-block-start: 5.5px;
+  margin-inline-end: 1px;
+  background-image: var(${artwork});
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 15px 15px;
+  pointer-events: none;
+}`);
+        // The current-value cell is already a blockified flex item. Decorate
+        // that chrome container; leave the plugin-owned inline label untouched.
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_CELL}:has(> [class*='_cellValue'] > ${labels}) > [class*='_cellValue'] {
   box-sizing: border-box;
-  max-width: 100%;
-  vertical-align: middle;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding-inline-end: 21px;
+  background-image: var(${artwork});
+  background-position: right calc(50% - 0.5px);
+  background-repeat: no-repeat;
+  background-size: 15px 15px;
+}`);
+        // List rows use the native block name wrapper for the same purpose.
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_ROW}:has(> [class*='_optionCopy'] > [class*='_modelName'] > ${labels}) > [class*='_optionCopy'] > [class*='_modelName'] {
+  box-sizing: border-box;
   padding-inline-start: 21px;
-  background: url("data:image/svg+xml,${encodeURIComponent(svg)}") left center / 15px 15px no-repeat;
+  background-image: var(${artwork});
+  background-position: left calc(50% - 0.5px);
+  background-repeat: no-repeat;
+  background-size: 15px 15px;
+}`);
+      }
+      if (byBrand.size > 0) {
+        const mapped = Array.from(byBrand.values(), pairs => pairs.join(',')).join(',');
+        // The 20px native line boxes and the odd-sized icon sit half a pixel
+        // high in a 28px button; shift the entire decorated contents together.
+        rules.push(`:root[data-ag-theme='1'][data-ag-model-icons='1'] ${MODEL_BUTTON}:not([data-model-compact] *):has(> [class*='_triggerLabel'] > :is(${mapped})) {
+  padding-block-start: 1px;
 }`);
       }
       return rules.join('\n');
