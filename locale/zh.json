@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Antigravity 主题",
-    "description": "仿 Google Antigravity 桌面端界面的 DeepSeek Harness 主题插件，完整适配浅色与深色模式：#FAFAFA / #131313 极简外壳、顶部标题栏会话标题与悬停视图标签、可隐藏 Windows「应用 / 编辑」菜单、250px 侧栏下限与折叠记忆、悬浮圆角画布、Antigravity 图标、四边嵌套输入框与精简图片预览条（模型置左配 34 组官方厂商图标、权限置右、珊瑚红停止键）、反重力悬浮 A 运行动效、内置离线 Inter 与 JetBrains Mono 字体、Antigravity 风格 Markdown 排版、输入框平滑光标和本地消息轻盈入场（实验性）。可在本插件详情页或「设置 → 通用」实时调整 12 项外观布局开关与动效设置。",
+    "description": "仿 Google Antigravity 桌面端界面的 DeepSeek Harness 主题插件，完整适配浅色与深色模式：#FAFAFA / #131313 极简外壳、顶部标题栏会话标题与悬停视图标签、可隐藏 Windows「应用 / 编辑」菜单、250px 侧栏下限与折叠记忆、悬浮圆角画布、Antigravity 图标、四边嵌套输入框与精简图片预览条（模型置左配 34 组官方厂商图标、权限置右、珊瑚红停止键）、反重力悬浮 A 运行动效、内置离线 Inter 与 JetBrains Mono 字体、Antigravity 风格 Markdown 排版、输入框节日飘雪、平滑光标和本地消息轻盈入场（实验性）。可在本插件详情页或「设置 → 通用」实时调整 12 项外观布局开关与动效设置。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

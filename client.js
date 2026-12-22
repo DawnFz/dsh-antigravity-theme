@@ -43,6 +43,7 @@ window.__ModuleLoader__.load({
       motionEnabled: true,
       messageMotion: true,
       smoothCaret: true,
+      holidaySnow: true,
     });
 
     const LOCALE_EN = Object.freeze({
@@ -73,13 +74,15 @@ window.__ModuleLoader__.load({
       monoSendTitle: 'Antigravity send & red stop controls',
       monoSendDesc: 'Use Antigravity monochrome send button with compact rounded arrow, clear disabled tint, and coral-red stop control during active runs.',
       motionTitle: 'Conversation motion',
-      motionDesc: 'Both effects pause when the system requests reduced motion.',
+      motionDesc: 'These effects pause when the system requests reduced motion.',
       motionEnabledTitle: 'Enable conversation motion',
       motionEnabledDesc: 'Use the effects below when system settings allow motion.',
       messageMotionTitle: 'Local message arrival (Experimental)',
       messageMotionDesc: 'New local text bubbles rise 24px and fade in over 320ms. Queued messages stay still until they appear in chat, whether sent automatically or steered from the queue. Each bubble animates once.',
       smoothCaretTitle: 'Smooth composer caret',
       smoothCaretDesc: 'The caret glides toward each new position over 140ms as you type, compose with an IME or move across lines. Uncertain positions use the native caret.',
+      holidaySnowTitle: 'Festive composer snow',
+      holidaySnowDesc: 'Add gentle snowfall and a snowy rim above the composer. When a card is docked above it, only the frosted corners remain.',
       resetLabel: 'Reset defaults',
     });
 
@@ -111,13 +114,15 @@ window.__ModuleLoader__.load({
       monoSendTitle: 'Antigravity 发送与红色停止按钮',
       monoSendDesc: '输入框发送键采用黑白极简圆形与圆润紧凑箭头、浅灰禁用态，运行时切换为浅灰圆底珊瑚红停止键。',
       motionTitle: '会话动效',
-      motionDesc: '系统启用「减弱动态效果」时，消息入场和平滑光标都会暂停。',
+      motionDesc: '系统启用「减弱动态效果」时，下方动效都会暂停。',
       motionEnabledTitle: '启用会话动效',
       motionEnabledDesc: '系统允许动态效果时启用下方项目。',
       messageMotionTitle: '本地消息轻盈入场（实验性）',
       messageMotionDesc: '本机新发的文本气泡在 320ms 内上浮 24px 并淡入。排队时保持静止，轮到发送或从队列插话时，气泡在聊天区首次出现才播放一次。',
       smoothCaretTitle: '输入框平滑光标',
       smoothCaretDesc: '打字、输入法组词和跨行移动时，光标用 140ms 平滑滑向新位置。连续输入时自然跟随，位置无法可靠测量时显示原生光标。',
+      holidaySnowTitle: '输入框节日飘雪',
+      holidaySnowDesc: '在输入框上方飘落细雪，顶沿覆上一层薄雪。上方有停靠卡片时，只保留边角冰霜。',
       resetLabel: '恢复默认',
     });
 
@@ -469,11 +474,13 @@ window.__ModuleLoader__.load({
       '--dsw-specific-tip': { light: '#f4f4f6', dark: '#28282e' },
     });
 
+    const MAIN_CONTENT = "[data-conversation-content][data-conversation-variant='main']";
+    const NATIVE_COMPOSER = "[data-slot='conversation.composer.bar'][data-plugin='@deepseek-ai/dsh-client-ui-conversation']"
+      + ":not([data-conversation-variant='embedded'] *)";
+
     // The native status dock follows the input card. Exclude nested conversations and the welcome tray.
-    const MAIN_COMPOSER_BAR = ":root[data-ag-theme='1'][data-ag-composer='1'] "
-      + "[data-conversation-content][data-conversation-variant='main'][data-content-phase='active'] "
-      + "[data-slot='conversation.composer.bar'][data-plugin='@deepseek-ai/dsh-client-ui-conversation']"
-      + ":not([data-conversation-variant='embedded'] *) > :has(> [data-composer-card] + [data-composer-dock])";
+    const MAIN_COMPOSER_BAR = `:root[data-ag-theme='1'][data-ag-composer='1'] ${MAIN_CONTENT}[data-content-phase='active'] `
+      + `${NATIVE_COMPOSER} > :has(> [data-composer-card] + [data-composer-dock])`;
 
     // The picker is a single seat. Its menu portal carries the same supplier marker.
     const MODEL_OWNER = "[data-plugin='@deepseek-ai/dsh-client-ui-model-selection']";
@@ -513,6 +520,9 @@ window.__ModuleLoader__.load({
   --ag-composer-tray-border: rgba(0, 0, 0, 0.068);
   --ag-composer-inner-border: rgba(0, 0, 0, 0.08);
   --ag-composer-halo: #f6f6f7;
+  --ag-ice: rgb(83 143 199 / 55%);
+  --ag-flakes: #7eabd3;
+  --ag-snowcap: linear-gradient(#e6f4ff, #cde5fb 4px, #b1d1ef 11px, transparent 16px);
   --ag-composer-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.08),
     0 0 0 4px var(--ag-composer-halo),
@@ -595,6 +605,9 @@ window.__ModuleLoader__.load({
   --ag-composer-tray-border: rgba(255, 255, 255, 0.085);
   --ag-composer-inner-border: rgba(255, 255, 255, 0.10);
   --ag-composer-halo: #161619;
+  --ag-ice: rgb(159 210 251 / 42%);
+  --ag-flakes: #ceeaff;
+  --ag-snowcap: linear-gradient(#bcdcf6, #88b7dc 4px, #527ca0 11px, transparent 16px);
   --ag-composer-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.10),
     0 0 0 4px var(--ag-composer-halo),
@@ -2268,23 +2281,11 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         if (!raw) return { ...DEFAULT_PREFS };
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
-        return {
-          cleanBrand: typeof parsed.cleanBrand === 'boolean' ? parsed.cleanBrand : DEFAULT_PREFS.cleanBrand,
-          framedCanvas: typeof parsed.framedCanvas === 'boolean' ? parsed.framedCanvas : DEFAULT_PREFS.framedCanvas,
-          topTitlebarHeader: typeof parsed.topTitlebarHeader === 'boolean' ? parsed.topTitlebarHeader : DEFAULT_PREFS.topTitlebarHeader,
-          hideWindowsMenu: typeof parsed.hideWindowsMenu === 'boolean' ? parsed.hideWindowsMenu : DEFAULT_PREFS.hideWindowsMenu,
-          compactSidebar: typeof parsed.compactSidebar === 'boolean' ? parsed.compactSidebar : DEFAULT_PREFS.compactSidebar,
-          antigravityComposer: typeof parsed.antigravityComposer === 'boolean' ? parsed.antigravityComposer : DEFAULT_PREFS.antigravityComposer,
-          modelBrandIcons: typeof parsed.modelBrandIcons === 'boolean' ? parsed.modelBrandIcons : DEFAULT_PREFS.modelBrandIcons,
-          antigravityIcons: typeof parsed.antigravityIcons === 'boolean' ? parsed.antigravityIcons : DEFAULT_PREFS.antigravityIcons,
-          antigravityFonts: typeof parsed.antigravityFonts === 'boolean' ? parsed.antigravityFonts : DEFAULT_PREFS.antigravityFonts,
-          antigravityMarkdown: typeof parsed.antigravityMarkdown === 'boolean' ? parsed.antigravityMarkdown : DEFAULT_PREFS.antigravityMarkdown,
-          dotRail: typeof parsed.dotRail === 'boolean' ? parsed.dotRail : DEFAULT_PREFS.dotRail,
-          monoSend: typeof parsed.monoSend === 'boolean' ? parsed.monoSend : DEFAULT_PREFS.monoSend,
-          motionEnabled: typeof parsed.motionEnabled === 'boolean' ? parsed.motionEnabled : DEFAULT_PREFS.motionEnabled,
-          messageMotion: typeof parsed.messageMotion === 'boolean' ? parsed.messageMotion : DEFAULT_PREFS.messageMotion,
-          smoothCaret: typeof parsed.smoothCaret === 'boolean' ? parsed.smoothCaret : DEFAULT_PREFS.smoothCaret,
-        };
+        const prefs = { ...DEFAULT_PREFS };
+        for (const key of Object.keys(prefs)) {
+          if (typeof parsed[key] === 'boolean') prefs[key] = parsed[key];
+        }
+        return prefs;
       } catch {
         return { ...DEFAULT_PREFS };
       }
@@ -2940,6 +2941,156 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
 
     function CleanHeroFrame({ children }) {
       return children ?? null;
+    }
+
+    // A texture repeats vertically by exactly one tile per cycle, and horizontally as the card grows.
+    const SNOW_PITCH = 80;
+
+    /** Give each mask an intrinsic size, stretching only when CSS requests a different width. */
+    function snowMask(width, height, artwork) {
+      const svg = `<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${artwork}</svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    }
+
+    /** Join two fixed snow slopes to a fluid center, with one pixel of overlap at each seam. */
+    function snowRimMask() {
+      // The 5px outer ring expands the 18px card radius to 23px. Meet the ripple horizontally at y=2.
+      const tip = 'M4.2 15.6C11 7.5 22 2 34 2H36V11H18A23 23 0 0 0 4.2 15.6Z';
+      const ripple = 'q12 0 21 1t25 0q14 .5 30 -1t27 -.3q9 -.7 28 .9t26 .4q5 -1 26 -.2t37 -.8'
+        + 'q10 -1.5 26 -.6t32 .4q20 1.6 40 .8t33 .4q15 .4 28 -1q5 0 12 0';
+      const left = snowMask(36, 19, `<path d="${tip}"/>`);
+      const right = snowMask(36, 19, `<path transform="translate(36 0) scale(-1 1)" d="${tip}"/>`);
+      const middle = snowMask(782, 19, `<path d="M0 2${ripple.repeat(2)}V11H0Z"/>`);
+      return `${left} left top no-repeat, ${right} right top no-repeat, ${middle} center top / calc(100% - 70px) 19px no-repeat`;
+    }
+
+    /** Encode a fixed field of specks once, not a DOM node or timer per flake. */
+    function snowLayer(width, duration, delay, points) {
+      const dots = points.map(([x, y, r, opacity]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" opacity="${opacity}"/>`).join('');
+      return {
+        maskImage: snowMask(width, SNOW_PITCH, dots),
+        animationDuration: `${duration}s`,
+        animationDelay: `${delay}s`,
+      };
+    }
+
+    const SNOW_LAYERS = [
+      snowLayer(603, 5.9, -2.4, [
+        [36, 15, .9, .44], [124, 68, 1, .55], [243, 31, .9, .5], [268, 57, .8, .42],
+        [353, 12, 1.1, .48], [438, 46, .95, .5], [567, 70, .8, .54],
+      ]),
+      snowLayer(637, 4.65, -3.8, [
+        [60, 49, 1.25, .62], [173, 9, 1.1, .67], [205, 64, 1.2, .55], [309, 40, 1.3, .66],
+        [454, 19, 1.2, .68], [519, 73, 1.1, .64], [591, 33, 1.35, .57],
+      ]),
+      snowLayer(691, 3.85, -.7, [
+        [95, 22, 1.55, .8], [226, 46, 1.4, .71], [387, 60, 1.6, .84],
+        [471, 33, 1.35, .75], [621, 8, 1.5, .8],
+      ]),
+    ];
+
+    // One original 192x104 alpha stamp, rotated for the opposite corner. No asset server needed.
+    const FROST_MASK = 'data:image/webp;base64,UklGRvwIAABXRUJQVlA4TO8IAAAvv8AZED8AEIT/bhERA5I4Q0HbNlI9/qx3/xGIiAlIh6oaBGZZCxaChZzL2ofea9vO29q2ttbhBHqHE+CAZwBLWvlHBwikaK21P35F9H8CKNfWk0mSBFEGSCJ7j6SoffKJ3lcCZcDUj//uzGkLIvofcgOAjRvnX8DPAEdK6UOCSn0CwNQRAbo/CfAA7/5VPEJE/4PtI8KAsGQBhzwIj67ibNpFejELywOPQYLLJHxOnARZDkMgbcwZp+lSjK73v39OCKCDkI+G/UzCyKMPzg43BS4RuNwxwsXwzbZ0ZtxptOnIyCRU4af79WRXu590r4ShWwmJEo3ek4zje5AqxH0NYa9sd8JddOyOQPM1ExuJildUdaraz/eH3++nvYBx18KpxuiyMuqnU2ErRbtLMeE1oZpF+mq5fu7v/TcWojAuJTixCzV93E5q5luKDBkxMc5opFtE1UchcVUeELWLxj1ih0SzMMz5uQ8ApSFiJOssauKiLPY47ThSRAaG4JYkXRD8U4Uo3dlF3aoh87b2vEPinufj93dmpRkyCrFzc+qma5XH+byDnAhHRrKbe43RMDipxA71MLdC7ubT28fMFXfueP3eUcaMGFaqorJlsur15qtv4QhSBSIe6VGxDMTiru7iWujZBhRNMddtlmf+To6CSgQMq4qZeu/qfrM9YpAjoJJ0YQvD4NHz6D0lZFU+rJslHKeGjXN27rnO+iPmrVRuDO6L9m4uJyzACeAInFR30JNnd1EZSoPdvDdM7JNRY5y4T/D+/bx4fTbNBbGSNnVz8ROZkggnspigURCPJKMShvUSWtPWyabUt4+VOKexzV+RRARVVFi7+/+86C1YxoKIeQhnPK0yzk3+DBeuplEWvXLnnvdZVf77+Uypi3cWZvNu0zNOErFOOhClNer4firO7OpE5ixNQ/Xx/b6Rme+Q9nn+wlRztUmqSN986yeYKAAjYKQLjz4kUqPaX63ouIQh6ylNeWAjIwyhPxrnnMNvjQuWRq272vbrTAAHCFYgDnh4KI0a0VE4CzNXj40ea91NXI5NzD8eEyd/Q2haNqBufWufZyDYgDEBCBEghHvDooXARJarsPah8MVHd9zuM3Md0iGtW9+Y18I08wlP4aUnrzCkQfWOC47Klcg6jWxaerXzoQjskUKkxZTIjLfePk8sZS1GVusKfQg3QBgienUrem6yML3P8MeaaTjLHlFzUS0mrZzIBKtazBE4HkMMAfjZi/RuaLErU7c3bCivO5EbviFhaQzph8NzXr206JlA8GhkuKqLOQHrUYioibhsmfk4GfcY81yagAiQwYm1s2OiICDQ4Wj+4fGNyb2jfsxWqYdIut33fj8/lOaYgJVQfVy24RICnjRZEct0sTwaJXlxKwRXekYIgHv4wU/8CvOICZmkKQ95Iy+0yIQFYBCEkZWjIMoZjZBOr+kqpsGS9gP7pY2pEVFuM+G48VqAAG8UYiK86EE6MpUIswzsu3wclUIM2u/yPhES4RCRhgvI6mWABdMgwHfH7fjKny/o01Yft9gpo2Xfp91Y+f0Dw1Ky4OcVZyezlv/2EBAE1J9v0VUqk4mrPP03D2om9s+mD4Ek/HFVNo69dNJe+QcLskrsydcK4nP8yTMzz45J09L07Ypw1iwFySEKGAIyKFHWVcguotV68xCDGA4+Y/q3XxqHK7yjjcMBOBpzLcQQOlohB7HQM32rwyN9Y9hJDN/DU5siEwKwpvNWNy+MNHHWly1sR4a/JkbZlcivb4Lw3iOiMSojXPB6WOlzC+bBN5SWYT7g+1tmAUnllQXHxl9d4lKI+hqJDLUDwZ55nCFAel8+rtHOnJQ2mlgb3KqP/viGY4zwHW3d494HMfF9W9jE/7zaQwBjErNb1eDxt2WTC3RkpidGIhfGwZl0q74I4N67FPDogCWRBSx1u+U+y1D30oH8V54Ia4v6+YYAx8Tx54fkVlVHJHI2U7E9V/i6yVlX0gVwNNATOH44uuWUkXdZp7qP3Pd56Nt7chVH7wMQjy+cCdjT4K+I5sjaD3tb52HlIp3RRmkqr0KJAE+gcRcpFtDB7Y2Pd3dMj4teLsxLLUpgZrtUDROKUVhZQ+3g4VF6NTR7bdJ3WFxoKp21/WiUAJuRdMbz65nZEpVLwQXPN7p7hFeWZa3KTqWAGpIOXWpvLzUE6vtywry0Y/EyPPMTRa4h/XbdGS2978e5biKfseporAWglCgdoxeJZm1kZL0Q/w7wVAILyzX1AAK3KuGMIUmFCY9qTVJVr7NWm4uwADYqBQmg1JA5IGk8IgbE/EbLab0gqCKcBh59PJojGcmIRoLh13VXe+O1AjgcwtUHHjeX7lCxbuOSG2RLnLaYM6hFMFihET4kETfiBtdnigRkDCzcA4JaimeqIVNDb+CFdeZYgcAOPFrVEG4qWru6+Qj3KDdYm20LPLkBOJDHF6N1KtKFR0gxMh1xXeJLTpotp4F/DrkLD3FytnBU6hdGveTuR5qhY3d/5QdCIsTuRGTa/33AClirAiggRx+00eEkJsWiEHvlcgdra2nMtgHkCCpembpXbcJFSvc7zNbkF4j9TDjAcBRV91Dql2nXm2nLsiazjrBlEYlYRbT787rLWWdxtOm1ZVnFMpiamlv9HYjZmbJSqB4FQoikcoUK/WKBp5eJ3Jsnh9JFIiZe7iTAGxb7LgnLHaikupAYG+JGnq52UICoRIQzWhExuOWN2LHOECygiKeSIKICEbvT7gXGIMcNBhbAwFW/5VIHnIiEagg6TsSntIawE4/IIh1s8TmgpFBilAAPwIV8M+cNwAIQ0AEcjZuhM9mxLTcAKziAU63u9takEoFgci8S8TnFiygA7lHER8EJlhkCqJ5q5HdpC7CEBQOglVLJ+CizAxbgKGP0/K6X1srAMVVIqmeM0h2sN1h7AQhQSeTILfzyLM4aAZKFe/ttJ70wyxSCkE+yzopE6CNBFo4ixC/VW7xa57e8d098zmy8tIB8smXyOV5nz6nP4RcCvKWPs5/UaB/j0sQSn1yO+OziY/qqfI5/Un+8k/7X93/SAA==';
+    const SNOW_ROOT = `:root[data-ag-theme='1'][data-ag-motion-enabled='1'] ${MAIN_CONTENT}`;
+    const SNOW_CARD = `${SNOW_ROOT} ${NATIVE_COMPOSER} > * > [data-composer-card]`
+      + ":not([class*='_cardWorkspaceTrigger']):has(> [data-composer-overlay] [data-ag-snow])";
+    const SNOW_HERO = `${SNOW_ROOT}[data-content-phase='hero'] [class*='_composerHero']`;
+    const COMPOSER_SNOW_CSS = `
+      [data-ag-snow] { display: none; }
+      @media (prefers-reduced-motion: no-preference) {
+        /* The overlay is zero pixels high. Pin frost to the card, not the overlay or the editor. */
+        ${SNOW_CARD}::before, ${SNOW_CARD}::after {
+          content: '';
+          position: absolute;
+          z-index: -1;
+          pointer-events: none;
+          border-top-right-radius: inherit;
+          background: var(--ag-ice);
+          mask: url("${FROST_MASK}") center / 100% 100% no-repeat,
+            radial-gradient(ellipse farthest-side at top right, rgb(0 0 0 / 23%), transparent);
+        }
+        ${SNOW_CARD}::before {
+          top: 0;
+          right: 0;
+          width: min(128px, 35%);
+          height: min(68px, 78%);
+        }
+        ${SNOW_CARD}::after {
+          bottom: 0;
+          left: 0;
+          width: min(62px, 21%);
+          height: min(34px, 44%);
+          transform: rotate(180deg);
+        }
+
+        /* Anchor above the entire welcome tray, never over its workspace selector. */
+        ${SNOW_HERO} { --ag-snow-display: none; }
+        @supports (anchor-scope: --ag-snow-tray) and (bottom: anchor(top)) {
+          ${SNOW_HERO}:has(> [class*='_heroWorkspaceRow']) {
+            anchor-scope: --ag-snow-tray;
+            --ag-snow-display: block;
+            --ag-snow-bottom: calc(anchor(--ag-snow-tray top) + 1px);
+          }
+          ${SNOW_HERO} > [class*='_heroWorkspaceRow'] { anchor-name: --ag-snow-tray; }
+        }
+        ${SNOW_ROOT} [data-slot='conversation.input.dock']:has(> [data-slot-item] > *, > [data-slot-error]) ~ ${NATIVE_COMPOSER},
+        ${SNOW_ROOT} ${NATIVE_COMPOSER} > * > [role='status'] ~ [data-composer-card] {
+          --ag-snow-display: none;
+        }
+        ${SNOW_CARD} [data-ag-snow] {
+          display: var(--ag-snow-display, block);
+          position: absolute;
+          inset-inline: 0;
+          bottom: var(--ag-snow-bottom, 5px);
+          height: 0;
+          z-index: -1;
+          pointer-events: none;
+          user-select: none;
+        }
+        /* Clip only the falling flakes. The rim needs to wrap down the sides of the card. */
+        [data-ag-snowfall] {
+          position: absolute;
+          inset: auto 0 6px;
+          height: 87px;
+          overflow: clip;
+          contain: paint;
+          mask-image: linear-gradient(transparent, black 42%);
+        }
+        [data-ag-snowfall] > span {
+          position: absolute;
+          inset: -${SNOW_PITCH}px -8px 0;
+          background: var(--ag-flakes);
+          mask-repeat: repeat;
+          animation: ag-snow-fall linear infinite;
+        }
+        @keyframes ag-snow-fall {
+          0%    { transform: translate(-6px, 0); }
+          12.5% { transform: translate(-4.25px, ${SNOW_PITCH / 8}px); }
+          25%   { transform: translate(0, ${SNOW_PITCH / 4}px); }
+          37.5% { transform: translate(4.25px, ${SNOW_PITCH * .375}px); }
+          50%   { transform: translate(6px, ${SNOW_PITCH / 2}px); }
+          62.5% { transform: translate(4.25px, ${SNOW_PITCH * .625}px); }
+          75%   { transform: translate(0, ${SNOW_PITCH * .75}px); }
+          87.5% { transform: translate(-4.25px, ${SNOW_PITCH * .875}px); }
+          100%  { transform: translate(-6px, ${SNOW_PITCH}px); }
+        }
+        [data-ag-snow]::after {
+          content: '';
+          position: absolute;
+          inset: auto 0 -8px;
+          height: 19px;
+          background: var(--ag-snowcap);
+          mask: ${snowRimMask()};
+        }
+      }`;
+
+    /** Share the conversation motion lifecycle without observing or changing the draft. */
+    function ComposerSnow() {
+      return h('div', { 'data-ag-snow': '', 'aria-hidden': 'true' },
+        h('style', { 'data-ag-snow-style': '' }, COMPOSER_SNOW_CSS),
+        h('div', { 'data-ag-snowfall': '' },
+          SNOW_LAYERS.map((style, key) => h('span', { key, style }))));
     }
 
     /** Separate the animated viewport point from the non-animated layer origin, in local CSS units. */
@@ -3983,7 +4134,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
           { key: 'monoSend', title: t('monoSendTitle'), desc: t('monoSendDesc') },
         ];
 
-        const motionItems = ['motionEnabled', 'messageMotion', 'smoothCaret'].map(key => ({
+        const motionItems = ['motionEnabled', 'messageMotion', 'smoothCaret', 'holidaySnow'].map(key => ({
           key, title: t(`${key}Title`), desc: t(`${key}Desc`),
         }));
         const renderItem = (item) => {
@@ -4226,6 +4377,7 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
             const entries = [
               ['messageMotion', MessageArrival, arrivalProps],
               ['smoothCaret', ComposerCaretOverlay],
+              ['holidaySnow', ComposerSnow],
             ];
             for (const [key, component, inject] of entries) {
               if (active && prefs[key] && !releases.has(key)) {

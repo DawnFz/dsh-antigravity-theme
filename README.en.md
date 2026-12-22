@@ -1,4 +1,4 @@
-# Antigravity Theme (`dsh-antigravity-theme`)
+# Antigravity theme (`dsh-antigravity-theme`)
 
 > Language: [简体中文](./README.md) · [English](./README.en.md)
 
@@ -53,7 +53,7 @@
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.0.10`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.1.0`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -73,7 +73,8 @@ Built with zero runtime dependencies and pure ESM, this plugin integrates with D
   - Replaces the default running whale animation with a levitating arched `A` and neutral graphite/silver shimmer (honoring `prefers-reduced-motion`).
   - Bundles self-hosted SIL OFL 1.1 **Inter Variable** and **JetBrains Mono Variable** (regular & italic) served locally over an anonymous DSH `WebResourceRoute`, overriding only default font stacks while respecting custom choices in Settings → Fonts.
   - Refines chat headings, soft inline-code pills, callout blockquotes, tables, and sticky-safe code blocks; renders user messages as floating elevated cards and styles the turn navigator as minimalist circular dots.
-- **Live Appearance & Conversation Motion Settings**. The 12 appearance and layout switches, smooth composer caret and experimental local message arrival settings stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**, with one-click reset and compatibility with `dsh-antigravity-preset` Steps cards, Orchestrator dock and Swarm panel.
+- **Festive composer snow**: Snow drifts above the main composer and settles along its outer rim, tapering at the corners. Frost accents the upper-right and lower-left corners, with separate colors for light and dark modes.
+- **Live Appearance & Conversation Motion Settings**. The 12 appearance and layout switches, festive composer snow, smooth composer caret and experimental local message arrival settings stay synchronized between **Plugins → Antigravity theme** and **Settings → General → Antigravity theme**, with one-click reset and compatibility with `dsh-antigravity-preset` Steps cards, Orchestrator dock and Swarm panel.
 
 ---
 
@@ -105,7 +106,7 @@ flowchart LR
 
 ## Live Customization Toggles
 
-The 12 appearance and layout switches below default to `true`. The Conversation motion group adds a master switch and separate controls for local message arrival and the smooth composer caret. Both **Plugins → Antigravity theme** and **Settings → General → Antigravity theme** share the same preferences, persisted in browser local storage.
+The 12 appearance and layout switches below default to `true`. The Conversation motion group adds a master switch and separate controls for local message arrival, the smooth composer caret and festive composer snow. Both **Plugins → Antigravity theme** and **Settings → General → Antigravity theme** share the same preferences, persisted in browser local storage.
 
 | Toggle | Description |
 | --- | --- |
@@ -126,11 +127,12 @@ The 12 appearance and layout switches below default to `true`. The Conversation 
 
 | Control | Default | Behavior |
 | --- | --- | --- |
-| Enable conversation motion | On | Honors system reduced-motion settings; disables message and caret motion when switched off |
+| Enable conversation motion | On | Honors system reduced-motion settings; disables message and caret motion and hides the snow and frost when switched off |
 | Local message arrival (Experimental) | On | New local text bubbles in the main conversation rise `24px`, scale up slightly and fade in over `320ms`. Queued messages stay still. On automatic delivery, the entrance waits for the previous turn to finish folding and the bubble to settle in view. A message steered from the queue animates on first appearance. Confirmation continues the same animation without replaying it |
 | Smooth composer caret | On | Typing, IME composition, arrow keys and line changes use a `140ms` glide. Each keystroke redirects the caret from its current position. An empty composer, drag selections and uncertain positions use the native caret |
+| Festive composer snow | On | The snow follows the width of the composer without covering its top border. When a card or notice appears above the composer, only the frosted corners remain |
 
-Upgrades keep your saved settings. The smooth caret is on by default if you have no saved preference or choose Reset defaults. System reduced motion, hiding the page or unloading the theme stops conversation motion. Reading earlier messages does not replay their entrance animations.
+Upgrades keep your saved settings. The smooth caret and festive snow each default to on unless you have saved a different preference. Reset defaults turns both back on. System reduced motion, hiding the page or unloading the theme stops conversation motion. Reading earlier messages does not replay their entrance animations.
 
 ---
 
@@ -156,7 +158,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.0.10`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.1.0`.
 
 ### Option 2: Install from Source Directory
 
@@ -184,7 +186,7 @@ dsh-antigravity-theme/
 ├── assets/                       # Storefront preview screenshots (GitHub repo only)
 ├── screenshots.json              # Storefront screenshot manifest (GitHub repo only)
 ├── test/                         # Automated contract & regression tests (GitHub repo only, 33 tests)
-│   ├── theme-contract.test.mjs   # Manifest, theme, slot cleanup, message arrival and caret motion (27 tests)
+│   ├── theme-contract.test.mjs   # Manifest, theme, slot cleanup, message arrival, caret motion and composer snow (27 tests)
 │   └── sidebar-width.test.mjs    # 250px migration, clamping, memory, drag offset & teardown checks (6 tests)
 └── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
 ```

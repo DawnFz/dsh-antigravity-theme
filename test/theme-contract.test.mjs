@@ -489,8 +489,9 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   const bottomGap = Number(dockRules[0].match(/padding-bottom: (\d+)px/)[1]);
   const shadows = [...cssNoComments.matchAll(/--ag-composer-shadow(?:-focus)?:([^;]+);/g)];
   assert.equal(shadows.length, 4, 'light and dark cards, at rest and focused');
-  for (const [, shadow] of shadows) {
-    const ring = Math.max(...Array.from(shadow.matchAll(/0 0 0 (\d+)px/g), match => Number(match[1])));
+  const rings = shadows.map(([, shadow]) =>
+    Math.max(...Array.from(shadow.matchAll(/0 0 0 (\d+)px/g), match => Number(match[1]))));
+  for (const ring of rings) {
     assert.equal(topGap - ring, bottomGap, 'the visible gaps around the dock must match');
   }
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] > \[class\*='_rail'\]\s*\{[^}]*border-bottom:\s*1px solid var\(--ag-hairline\);/, 'composer attachment strip must include bottom hairline divider');
@@ -588,57 +589,69 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
     const section = settings.children.findLast(child => child.props.className === 'ag-theme-settings-list');
     return section.children.flat().map(row => row.children.find(child => child.props.role === 'switch')?.props);
   }
-  const motionKeys = ['motionEnabledTitle', 'messageMotionTitle', 'smoothCaretTitle'];
+  const motionKeys = ['motionEnabledTitle', 'messageMotionTitle', 'smoothCaretTitle', 'holidaySnowTitle'];
   const motionLabels = {
-    zh: ['会话动效', '启用会话动效', '本地消息轻盈入场（实验性）', '输入框平滑光标'],
-    en: ['Conversation motion', 'Enable conversation motion', 'Local message arrival (Experimental)', 'Smooth composer caret'],
+    zh: ['会话动效', '启用会话动效', '本地消息轻盈入场（实验性）', '输入框平滑光标', '输入框节日飘雪'],
+    en: ['Conversation motion', 'Enable conversation motion', 'Local message arrival (Experimental)', 'Smooth composer caret', 'Festive composer snow'],
   };
   for (const [lang, [heading, ...labels]] of Object.entries(motionLabels)) {
     const dict = dicts[lang];
     const settings = SettingsRow({ t: key => dict[key] });
     assert.equal(settings.children.find(child => child.type === 'h3').children[0], heading);
-    assert.doesNotMatch(dict.motionDesc, /实验性|experimental/i, 'the group description must not label both effects experimental');
+    assert.doesNotMatch(dict.motionDesc, /实验性|experimental|both effects/i, 'the group description applies to all effects');
+    assert.ok(dict.holidaySnowDesc.length > 0);
     const switches = motionSwitches(settings);
-    assert.equal(switches.length, motionKeys.length, 'only the master, message and caret switches belong here');
+    assert.equal(switches.length, motionKeys.length);
     for (const [index, key] of motionKeys.entries()) {
       assert.equal(dict[key], labels[index]);
       assert.equal(switches[index]?.['aria-label'], dict[key]);
     }
-    assert.deepEqual(Array.from(switches, item => item['aria-checked']), [true, true, true]);
+    assert.deepEqual(Array.from(switches, item => item['aria-checked']), [true, true, true, true]);
     assert.deepEqual(Object.keys(dict).filter(key => /scroll/i.test(key)), []);
   }
+  const snowSlot = 'conversation.input.overlay:antigravity-holidaySnow';
   /** Verify the actual overlays, not just the switch labels. */
-  function assertMotionSlots(message, caret) {
+  function assertMotionSlots(message, caret, snow) {
     assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-messageMotion'), message);
     assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-smoothCaret'), caret);
+    assert.equal(activeSlotRegs.has(snowSlot), snow);
   }
-  const [masterSwitch, , caretSwitch] = motionSwitches(tree);
-  assertMotionSlots(true, true);
+  const [masterSwitch, , caretSwitch, snowSwitch] = motionSwitches(tree);
+  assertMotionSlots(true, true, true);
+  assertSnowOverlay(activeSlotRegs.get(snowSlot).component(), cssText, rings);
+  snowSwitch.onClick();
+  assertMotionSlots(true, true, false);
+  assert.equal(JSON.parse(storage.get('dsh-antigravity-theme:prefs:v1')).holidaySnow, false);
+  const currentSwitches = () => motionSwitches(SettingsRow({ t: key => dicts.zh[key] }));
+  assert.equal(currentSwitches()[3]['aria-checked'], false);
+  currentSwitches()[3].onClick();
+  assertMotionSlots(true, true, true);
   const messageEntry = activeSlotRegs.get('conversation.input.overlay:antigravity-messageMotion');
   assert.equal(messageEntry.options.name, 'conversation.input.overlay');
   assert.equal(messageEntry.component({ sessionId: 'missing-chat-hook' }), null);
   for (const reduced of [true, false]) {
     reducedMotion.matches = reduced;
     for (const notify of mediaListeners) notify();
-    assertMotionSlots(!reduced, !reduced);
+    assertMotionSlots(!reduced, !reduced, !reduced);
   }
   for (const state of ['hidden', 'visible']) {
     fakeDocument.visibilityState = state;
     documentListeners.get('visibilitychange')();
-    assertMotionSlots(state === 'visible', state === 'visible');
+    assertMotionSlots(state === 'visible', state === 'visible', state === 'visible');
   }
   caretSwitch.onClick();
-  assertMotionSlots(true, false);
-  const currentSwitches = () => motionSwitches(SettingsRow({ t: key => dicts.zh[key] }));
+  assertMotionSlots(true, false, true);
   currentSwitches()[2].onClick();
-  assertMotionSlots(true, true);
+  assertMotionSlots(true, true, true);
   masterSwitch.onClick();
-  assertMotionSlots(false, false);
-  assert.deepEqual(Array.from(currentSwitches(), item => item.disabled), [false, true, true]);
+  assertMotionSlots(false, false, false);
+  assert.deepEqual(Array.from(currentSwitches(), item => item.disabled), [false, true, true, true]);
   currentSwitches()[0].onClick();
-  assertMotionSlots(true, true);
+  assertMotionSlots(true, true, true);
   currentSwitches()[2].onClick();
-  assertMotionSlots(true, false);
+  assertMotionSlots(true, false, true);
+  currentSwitches()[3].onClick();
+  assertMotionSlots(true, false, false);
   const cleanBrandSwitch = listNode.children[0][0].children[1];
   const modelIconsSwitch = listNode.children[0][6].children[1];
   const iconsSwitch = listNode.children[0][7].children[1];
@@ -662,7 +675,7 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
 
   const resetBtn = tree.children[0].children[1];
   resetBtn.props.onClick();
-  assertMotionSlots(true, true);
+  assertMotionSlots(true, true, true);
   assert.equal(attrs.get('data-ag-clean-brand'), '1');
   assert.equal(attrs.get('data-ag-model-icons'), '1');
   assert.equal(attrs.get('data-ag-icons'), '1');
@@ -684,11 +697,70 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.equal(activeSlotRegs.has('conversation.hero.frame:pixel-whale'), false);
   assert.equal(activeSlotRegs.has('sidebar.brand.mark:single'), false);
   assert.equal(activeSlotRegs.has('conversation.input.overlay:antigravity-model-artwork'), false);
-  assertMotionSlots(false, false);
+  assertMotionSlots(false, false, false);
   for (const sym of spriteSymbols) {
     assert.equal(sym.getAttribute('data-orig'), 'yes', `expected ${sym.id} to restore verbatim on dispose`);
   }
 });
+
+/** The cap must taper along the outline and meet the snow surface without a corner. */
+function assertSnowRim(css, rings) {
+  const rim = css.match(/\[data-ag-snow\]::after\s*\{([^}]+)\}/)[1];
+  const gap = Number(css.match(/bottom: var\(--ag-snow-bottom, (\d+)px\)/)[1]);
+  for (const ring of rings) {
+    assert.equal(gap, ring, 'the snow must sit on the outer edge without hiding the top bezel');
+  }
+  const radius = 18 + gap;
+  assert.doesNotMatch(rim, /border-radius:/, 'an ellipse clips the ripples at a sharp angle');
+  const masks = Array.from(rim.matchAll(/url\("data:image\/svg\+xml,([^"]+)"\)/g), m => decodeURIComponent(m[1]));
+  assert.equal(masks.length, 3, 'keep the ends fixed when resizing the middle');
+  const [left, right, middle] = masks;
+  assert.equal(right.replace(' transform="translate(36 0) scale(-1 1)"', ''), left);
+  assert.match(left, /width="36" height="19"/);
+  const [x, y, x1, y1, x2, y2, crest, level] = left.match(/d="M([\d. C]+)H/)[1].split(/[ C]/).map(Number);
+  assert.ok(x < x1 && x1 < x2 && x2 < crest && y > y1 && y1 > y2, 'no overhangs or hooks');
+  assert.ok(crest - x >= 28, 'avoid the steep, short ends of the clipped cap');
+  assert.equal(y2, level, 'the tangent must be horizontal where the crest meets the middle');
+  assert.match(rim, /inset: auto 0 -8px;\s*height: 19px/);
+  assert.ok(left.includes(`H36V11H18A${radius} ${radius} 0 0 0 ${x} ${y}Z`));
+  assert.ok(Math.abs(Math.hypot(18 - x, 11 + radius - y) - radius) < .01, 'tips must follow the outer corners');
+  assert.match(middle, /preserveAspectRatio="none"/);
+  assert.ok(middle.includes(`M0 ${level}q`) && middle.endsWith('V11H0Z"/></svg>'));
+  assert.match(rim, /center top \/ calc\(100% - 70px\) 19px no-repeat/, 'overlap each end by 1px');
+  assert.match(css, /\[data-ag-snowfall\]\s*\{[^}]*overflow: clip/, 'clip the flakes, not the curved ends');
+}
+
+/** Check the actual slot output and the texture displacement at the loop boundary. */
+function assertSnowOverlay(snow, themeCss, rings) {
+  assert.equal(snow.props['aria-hidden'], 'true');
+  assert.equal(snow.props['data-ag-snow'], '');
+  const css = snow.children.find(child => child.type === 'style').children[0];
+  assertSnowRim(css, rings);
+  const field = snow.children.find(child => child.props['data-ag-snowfall'] === '');
+  const layers = field.children.flat().filter(child => child.type === 'span');
+  assert.equal(layers.length, 3, 'flake density must not require one element per particle');
+  assert.match(css, /prefers-reduced-motion: no-preference/);
+  assert.match(css, /data-conversation-variant='main'/);
+  assert.match(css, /:not\(\[data-conversation-variant='embedded'\] \*\)/);
+  assert.match(css, /data-plugin='@deepseek-ai\/dsh-client-ui-conversation'/);
+  assert.match(css, /:not\(\[class\*='_cardWorkspaceTrigger'\]\)/);
+  assert.match(css, /\[data-slot='conversation\.input\.dock'\]:has\(> \[data-slot-item\] > \*, > \[data-slot-error\]\)/);
+  assert.match(css, /anchor\(--ag-snow-tray top\)/);
+  assert.match(css, /pointer-events: none/);
+  assert.match(css, /overflow: clip/);
+  assert.match(themeCss, /body\[data-ds-dark-theme\] \{[^}]*--ag-snowcap:/);
+  assert.match(css, /data:image\/webp;base64,UklGR/);
+  assert.doesNotMatch(css, /backdrop-filter|box-shadow|\bblur\(|\bposition: fixed/);
+  const distance = Number(css.match(/100%\s*\{ transform: translate\(-6px, (\d+)px\)/)?.[1]);
+  assert.ok(distance > 0);
+  for (const { props: { style } } of layers) {
+    const tile = decodeURIComponent(style.maskImage);
+    assert.ok(tile.includes(`height="${distance}"`), 'the last frame must match the next tile');
+    assert.match(tile, /<circle /);
+    assert.ok(parseFloat(style.animationDuration) > 0);
+    assert.ok(parseFloat(style.animationDelay) < 0);
+  }
+}
 
 /** Exercise the shipped request tracking and animation code without rendering a substitute UI. */
 function loadMessageMotionHelpers() {
@@ -1323,17 +1395,19 @@ test('saved preferences from earlier versions receive motion defaults while expl
   assert.ok(defaultsStart > 0 && defaultsEnd > defaultsStart && readerStart > 0 && readerEnd > readerStart);
   const script = `${source.slice(defaultsStart, defaultsEnd)}\nconst STORAGE_KEY = 'test-prefs';\n${source.slice(readerStart, readerEnd)}\nreadStoredPrefs()`;
   const read = raw => vm.runInNewContext(script, { window: { localStorage: { getItem: () => raw } } });
-  for (const raw of [null, '{"cleanBrand":false}', '{"messageMotion":"invalid"}', '{"smoothCaret":"false"}', '{malformed']) {
+  for (const raw of [null, '{"cleanBrand":false}', '{"messageMotion":"invalid"}', '{"smoothCaret":"false"}', '{"holidaySnow":"false"}', '{malformed']) {
     const prefs = read(raw);
     assert.equal(prefs.motionEnabled, true);
     assert.equal(prefs.messageMotion, true);
     assert.equal(prefs.smoothCaret, true);
+    assert.equal(prefs.holidaySnow, true);
     if (raw === '{"cleanBrand":false}') assert.equal(prefs.cleanBrand, false);
   }
   for (const smoothCaret of [false, true]) {
-    const chosen = read(JSON.stringify({ motionEnabled: false, messageMotion: false, smoothCaret }));
+    const chosen = read(JSON.stringify({ motionEnabled: false, messageMotion: false, smoothCaret, holidaySnow: !smoothCaret }));
     assert.equal(chosen.motionEnabled, false);
     assert.equal(chosen.messageMotion, false);
     assert.equal(chosen.smoothCaret, smoothCaret);
+    assert.equal(chosen.holidaySnow, !smoothCaret);
   }
 });

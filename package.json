@@ -1,7 +1,7 @@
 {
   "name": "dsh-antigravity-theme",
-  "version": "1.0.10",
-  "description": "Google Antigravity 风格的 DSH 主题插件，提供双色界面、悬浮画布、250px 侧栏、模型厂商图标、离线字体、Markdown 排版、输入框平滑光标和本地消息轻盈入场（实验性）。",
+  "version": "1.1.0",
+  "description": "Google Antigravity 风格的 DSH 主题插件，提供双色界面、悬浮画布、250px 侧栏、模型厂商图标、离线字体、Markdown 排版、输入框节日飘雪、平滑光标和本地消息轻盈入场（实验性）。",
   "icon": "./icon.svg",
   "keywords": [
     "dsh",
