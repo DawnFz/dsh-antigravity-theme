@@ -53,7 +53,7 @@
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.1.0`, requires DSH `^0.3.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.1.1`, requires DSH `^0.4.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -158,7 +158,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.1.0`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.1.1`.
 
 ### Option 2: Install from Source Directory
 

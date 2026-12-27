@@ -526,12 +526,12 @@ window.__ModuleLoader__.load({
   --ag-composer-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.08),
     0 0 0 4px var(--ag-composer-halo),
-    0 0 0 5px rgba(0, 0, 0, 0.035),
+    0 0 0 5px #ededf0,
     0 2px 10px rgba(0, 0, 0, 0.03);
   --ag-composer-shadow-focus:
     0 0 0 1px rgba(24, 24, 27, 0.20),
     0 0 0 4px #f3f3f6,
-    0 0 0 5px rgba(0, 0, 0, 0.05),
+    0 0 0 5px #e5e5ea,
     0 4px 16px rgba(0, 0, 0, 0.05);
   --ag-composer-hero-shadow:
     0 0 0 1px var(--ag-composer-inner-border),
@@ -611,12 +611,12 @@ window.__ModuleLoader__.load({
   --ag-composer-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.10),
     0 0 0 4px var(--ag-composer-halo),
-    0 0 0 5px rgba(255, 255, 255, 0.04),
+    0 0 0 5px #252529,
     0 4px 16px rgba(0, 0, 0, 0.32);
   --ag-composer-shadow-focus:
     0 0 0 1px rgba(255, 255, 255, 0.22),
     0 0 0 4px #18181c,
-    0 0 0 5px rgba(255, 255, 255, 0.06),
+    0 0 0 5px #2c2c32,
     0 6px 20px rgba(0, 0, 0, 0.42);
   --ag-composer-hero-shadow:
     0 0 0 1px var(--ag-composer-inner-border),
@@ -1838,14 +1838,25 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
 :root[data-ag-theme='1'] ${MODEL_MENU}[class*='_settingsMenu'][role='menu'] {
   width: fit-content;
   min-width: min(300px, calc(100vw - 24px));
-  max-width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px), calc(100% - 12px));
 }
 
-/* Keep the model and effort lists aligned to the left-hand trigger. */
-:root[data-ag-theme='1'][data-ag-composer='1'] ${MODEL_MENU}:not([class*='_settingsMenu']) {
-  left: max(12px, anchor(left));
-  right: 12px;
+/* Keep the root, model, effort, and detail panes aligned above the left-hand
+   trigger using DSH 0.4's position-area model (mixing anchor() left/right insets
+   into position-area: top span-left overflows the placement area and falls back
+   to the top-of-viewport --dsh-model-tall / --dsh-model-viewport rules). */
+@position-try --ag-model-tall {
+  position-area: span-all span-right;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px 0;
+  align-self: safe start;
+  max-height: min(360px, calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px))));
+}
+
+:root[data-ag-theme='1'][data-ag-composer='1'] ${MODEL_MENU} {
+  position-area: top span-right;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px 0;
   justify-self: safe start;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --ag-model-tall, --dsh-model-viewport;
 }
 
 :root[data-ag-theme='1'] ${MODEL_CELL},
@@ -3024,15 +3035,10 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
           transform: rotate(180deg);
         }
 
-        /* Anchor above the entire welcome tray, never over its workspace selector. */
+        /* Seat hero snow on the outer welcome tray top edge, never inside it over the workspace row. */
         ${SNOW_HERO} { --ag-snow-display: none; }
-        @supports (anchor-scope: --ag-snow-tray) and (bottom: anchor(top)) {
-          ${SNOW_HERO}:has(> [class*='_heroWorkspaceRow']) {
-            anchor-scope: --ag-snow-tray;
-            --ag-snow-display: block;
-            --ag-snow-bottom: calc(anchor(--ag-snow-tray top) + 1px);
-          }
-          ${SNOW_HERO} > [class*='_heroWorkspaceRow'] { anchor-name: --ag-snow-tray; }
+        :root[data-ag-theme='1'][data-ag-motion-enabled='1'][data-ag-composer='1'] ${MAIN_CONTENT}[data-content-phase='hero'] [class*='_composerHero']:has(> [class*='_heroWorkspaceRow']):has([data-ag-snow-hero='1']) {
+          --ag-snow-display: block;
         }
         ${SNOW_ROOT} [data-slot='conversation.input.dock']:has(> [data-slot-item] > *, > [data-slot-error]) ~ ${NATIVE_COMPOSER},
         ${SNOW_ROOT} ${NATIVE_COMPOSER} > * > [role='status'] ~ [data-composer-card] {
@@ -3041,7 +3047,8 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         ${SNOW_CARD} [data-ag-snow] {
           display: var(--ag-snow-display, block);
           position: absolute;
-          inset-inline: 0;
+          left: var(--ag-snow-left, 0px);
+          right: var(--ag-snow-right, 0px);
           bottom: var(--ag-snow-bottom, 5px);
           height: 0;
           z-index: -1;
@@ -3078,16 +3085,145 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         [data-ag-snow]::after {
           content: '';
           position: absolute;
-          inset: auto 0 -8px;
+          inset: auto 0 -8.5px;
           height: 19px;
           background: var(--ag-snowcap);
           mask: ${snowRimMask()};
         }
       }`;
 
+    /** Measure hero outer tray offsets relative to the inner composer card in local CSS pixels. */
+    function computeHeroSnowMetrics(cardRect, rowRect, cardOffsetWidth, cardOffsetHeight) {
+      const values = [
+        cardRect?.left, cardRect?.right, cardRect?.top, cardRect?.width, cardRect?.height,
+        rowRect?.left, rowRect?.right, rowRect?.top, rowRect?.width, rowRect?.height,
+        cardOffsetWidth, cardOffsetHeight,
+      ];
+      if (!values.every(Number.isFinite)
+          || cardOffsetWidth <= 0 || cardOffsetHeight <= 0
+          || cardRect.width <= 0 || cardRect.height <= 0
+          || rowRect.width <= 0 || rowRect.height <= 0) return null;
+      const scaleX = cardRect.width / cardOffsetWidth;
+      const scaleY = cardRect.height / cardOffsetHeight;
+      if (!(scaleX > 0) || !(scaleY > 0)) return null;
+      const bottom = (cardRect.top - rowRect.top) / scaleY;
+      if (bottom <= 0) return null;
+      // Align the snow rim's x=18 corner arc center with the hero tray's 22px top corner radius (22 - 18 = 4px).
+      const left = (rowRect.left - cardRect.left) / scaleX + 4;
+      const right = (cardRect.right - rowRect.right) / scaleX + 4;
+      return {
+        bottom: Math.round(bottom * 4) / 4,
+        left: Math.round(left * 4) / 4,
+        right: Math.round(right * 4) / 4,
+      };
+    }
+
+    /** Keep hero snow seated on the outer grey tray without CSS anchor containment breaks. */
+    function installHeroSnowAlignment(node) {
+      const doc = node?.ownerDocument;
+      const view = doc?.defaultView;
+      const card = node?.closest?.('[data-composer-card]');
+      const content = node?.closest?.('[data-conversation-content]');
+      if (!node || !doc || !view || !card || !content
+          || content.getAttribute('data-conversation-variant') !== 'main') return () => {};
+
+      let resizeObserver = null;
+      let observedRow = null;
+      let disposed = false;
+
+      const clearHeroMetrics = () => {
+        node.removeAttribute('data-ag-snow-hero');
+        node.style.removeProperty('--ag-snow-bottom');
+        node.style.removeProperty('--ag-snow-left');
+        node.style.removeProperty('--ag-snow-right');
+      };
+
+      const disconnectResize = () => {
+        resizeObserver?.disconnect();
+        resizeObserver = null;
+        observedRow = null;
+      };
+
+      const findHeroRow = () => {
+        if (content.getAttribute('data-content-phase') !== 'hero') return null;
+        if (doc.documentElement?.getAttribute('data-ag-composer') !== '1') return null;
+        const hero = node.closest("[class*='_composerHero']");
+        if (!hero) return null;
+        for (const child of Array.from(hero.children ?? [])) {
+          if (typeof child.className === 'string' && child.className.includes('_heroWorkspaceRow')) {
+            return child;
+          }
+        }
+        return null;
+      };
+
+      const sync = () => {
+        if (disposed) return;
+        const row = findHeroRow();
+        if (!row) {
+          disconnectResize();
+          clearHeroMetrics();
+          return;
+        }
+        if (observedRow !== row) {
+          disconnectResize();
+          observedRow = row;
+          if (typeof view.ResizeObserver === 'function') {
+            resizeObserver = new view.ResizeObserver(() => { sync(); });
+            resizeObserver.observe(row);
+            resizeObserver.observe(card);
+            const hero = row.parentElement;
+            if (hero) resizeObserver.observe(hero);
+          }
+        }
+        const metrics = computeHeroSnowMetrics(
+          card.getBoundingClientRect(),
+          row.getBoundingClientRect(),
+          card.offsetWidth,
+          card.offsetHeight,
+        );
+        if (!metrics) {
+          clearHeroMetrics();
+          return;
+        }
+        node.style.setProperty('--ag-snow-bottom', `${metrics.bottom}px`);
+        node.style.setProperty('--ag-snow-left', `${metrics.left}px`);
+        node.style.setProperty('--ag-snow-right', `${metrics.right}px`);
+        node.setAttribute('data-ag-snow-hero', '1');
+      };
+
+      const stack = node.closest("[class*='_composerStack'], [class*='_composerHero']");
+      let mutationObserver = null;
+      if (typeof view.MutationObserver === 'function') {
+        mutationObserver = new view.MutationObserver(() => { sync(); });
+        mutationObserver.observe(content, { attributes: true, attributeFilter: ['data-content-phase'] });
+        if (stack) {
+          mutationObserver.observe(stack, { childList: true, attributes: true, attributeFilter: ['class'] });
+        }
+        if (doc.documentElement) {
+          mutationObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-ag-composer'] });
+        }
+      }
+      const onResize = () => { sync(); };
+      view.addEventListener?.('resize', onResize, { passive: true });
+      doc.fonts?.addEventListener?.('loadingdone', onResize);
+      sync();
+
+      return () => {
+        disposed = true;
+        view.removeEventListener?.('resize', onResize);
+        doc.fonts?.removeEventListener?.('loadingdone', onResize);
+        mutationObserver?.disconnect();
+        disconnectResize();
+        clearHeroMetrics();
+      };
+    }
+
     /** Share the conversation motion lifecycle without observing or changing the draft. */
-    function ComposerSnow() {
-      return h('div', { 'data-ag-snow': '', 'aria-hidden': 'true' },
+    function ComposerSnow({ sessionId } = {}) {
+      const snowRef = useRef(null);
+      useLayoutEffect(() => installHeroSnowAlignment(snowRef.current), [sessionId]);
+      return h('div', { ref: snowRef, 'data-ag-snow': '', 'aria-hidden': 'true' },
         h('style', { 'data-ag-snow-style': '' }, COMPOSER_SNOW_CSS),
         h('div', { 'data-ag-snowfall': '' },
           SNOW_LAYERS.map((style, key) => h('span', { key, style }))));

@@ -22,8 +22,7 @@ test('package.json satisfies DSH bundle & client manifest contract', () => {
   assert.doesNotMatch(pkg.description, /^Google Antigravity inspired/u);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.icon, './icon.svg');
-  assert.equal(typeof pkg.engines?.dsh, 'string');
-  assert.ok(pkg.engines.dsh.includes('0.3.0-rc.1'));
+  assert.equal(pkg.engines?.dsh, '^0.4.0-rc.1');
   assert.equal(pkg.dsh?.manifestVersion, 1);
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml');
   assert.equal(pkg.dsh?.client?.platform, 'web');
@@ -325,6 +324,10 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
       return fn();
     },
     useEffect() {},
+    useLayoutEffect() {},
+    useRef(initial) {
+      return { current: initial };
+    },
     useId() {
       idSeq += 1;
       return `:r${idSeq}:`;
@@ -494,12 +497,19 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   for (const ring of rings) {
     assert.equal(topGap - ring, bottomGap, 'the visible gaps around the dock must match');
   }
+  for (const [, shadow] of shadows) {
+    assert.match(shadow, /0 0 0 5px #[0-9a-f]{6}\b/i,
+      'outer 5px composer hairline must be opaque so scrolled transcript text never leaks under the snow rim');
+  }
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] > \[class\*='_rail'\]\s*\{[^}]*border-bottom:\s*1px solid var\(--ag-hairline\);/, 'composer attachment strip must include bottom hairline divider');
   assert.match(cssNoComments, /\[data-slot='conversation\.input\.attachments'\] \[class\*='_thumbnail'\]\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/, 'composer attachment thumbnails must use compact 36px footprint');
   assert.match(cssNoComments, /\[data-ag-sidebar-tight='1'\][^\n]*:not\(\[data-sidebar-drawer\]\):not\(\[data-sidebar-collapsed\]\)/, '250..263px tight sidebar CSS must exclude drawer and collapsed frames');
   assert.match(cssNoComments, /\[class\*='_sidebarCol'\] > \[data-slot='sidebar'\] > \[class\*='_root'\]:not\(\[class\*='_collapsed'\]\)/, 'expanded sidebar rules must target direct SidebarRoot only so Menu._root never leaks into collapsed rail');
-  assert.match(cssNoComments, /\[data-model-menu\]:not\(\[class\*='_settingsMenu'\]\)/, 'left-placed model menu must left-align to trigger without affecting settings model menu');
-  assert.match(cssNoComments, /\[data-model-menu\]\[class\*='_settingsMenu'\]\[role='menu'\]\s*\{[^}]*width:\s*fit-content;[^}]*min-width:\s*min\(300px, calc\(100vw - 24px\)\);[^}]*max-width:\s*min\(420px, calc\(100vw - 24px\)\);/, 'root model menu must fit host/plugin labels between 300px and the native 420px cap');
+  assert.match(cssNoComments, /\[data-ag-composer='1'\] \[data-document-portal\]\[data-plugin='@deepseek-ai\/dsh-client-ui-model-selection'\] > \[data-model-menu\]\s*\{[^}]*position-area:\s*top span-right;[^}]*justify-self:\s*safe start;/,
+    'left-placed model menus must mirror DSH 0.4 position-area to top span-right instead of mixing anchor() insets');
+  assert.doesNotMatch(cssNoComments, /\banchor\(/,
+    'do not mix anchor() insets into DSH 0.4 position-area popups');
+  assert.match(cssNoComments, /\[data-model-menu\]\[class\*='_settingsMenu'\]\[role='menu'\]\s*\{[^}]*width:\s*fit-content;[^}]*min-width:\s*min\(300px, calc\(100vw - 24px\)\);[^}]*max-width:\s*min\(420px, calc\(100vw - 24px\), calc\(100% - 12px\)\);/, 'root model menu must fit host/plugin labels between 300px and the native 420px cap inside position-area');
   assert.match(cssText, /\[data-chat-flow\] \[class\*='_bubble'\]:not\(\[class\*='_bubbleWidth'\]\):not\(\[role='tooltip'\]\)/, 'user bubble rule must exclude bubbleWidth wrapper AND inline Tooltip._bubble');
   assert.match(cssText, /\[data-row-key\]:not\(\[data-row-key='empty'\]\)/, 'sidebar row height must exclude emptyState');
   assert.match(cssText, /\[data-chat-flow\] \.md-code-block/, 'code block styling must target .md-code-block');
@@ -721,7 +731,7 @@ function assertSnowRim(css, rings) {
   assert.ok(x < x1 && x1 < x2 && x2 < crest && y > y1 && y1 > y2, 'no overhangs or hooks');
   assert.ok(crest - x >= 28, 'avoid the steep, short ends of the clipped cap');
   assert.equal(y2, level, 'the tangent must be horizontal where the crest meets the middle');
-  assert.match(rim, /inset: auto 0 -8px;\s*height: 19px/);
+  assert.match(rim, /inset: auto 0 -8\.5px;\s*height: 19px/, 'overlap 0.5px into the opaque 5px outer rim to prevent high-DPI anti-aliasing seams');
   assert.ok(left.includes(`H36V11H18A${radius} ${radius} 0 0 0 ${x} ${y}Z`));
   assert.ok(Math.abs(Math.hypot(18 - x, 11 + radius - y) - radius) < .01, 'tips must follow the outer corners');
   assert.match(middle, /preserveAspectRatio="none"/);
@@ -745,7 +755,12 @@ function assertSnowOverlay(snow, themeCss, rings) {
   assert.match(css, /data-plugin='@deepseek-ai\/dsh-client-ui-conversation'/);
   assert.match(css, /:not\(\[class\*='_cardWorkspaceTrigger'\]\)/);
   assert.match(css, /\[data-slot='conversation\.input\.dock'\]:has\(> \[data-slot-item\] > \*, > \[data-slot-error\]\)/);
-  assert.match(css, /anchor\(--ag-snow-tray top\)/);
+  assert.match(css, /\[data-ag-composer='1'\][^\n]*\[data-content-phase='hero'\] \[class\*='_composerHero'\]:has\(> \[class\*='_heroWorkspaceRow'\]\):has\(\[data-ag-snow-hero='1'\]\)/,
+    'hero snowfall must only show once seated on the outer grey tray with antigravity composer active');
+  assert.match(css, /left: var\(--ag-snow-left, 0px\);\s*right: var\(--ag-snow-right, 0px\);/,
+    'hero snow must expand horizontally to align with the outer tray 22px corners');
+  assert.doesNotMatch(css, /anchor\(--ag-snow-tray/,
+    'do not rely on cross-containing-block CSS anchor() from inside position:relative composer cards');
   assert.match(css, /pointer-events: none/);
   assert.match(css, /overflow: clip/);
   assert.match(themeCss, /body\[data-ds-dark-theme\] \{[^}]*--ag-snowcap:/);
@@ -1410,4 +1425,129 @@ test('saved preferences from earlier versions receive motion defaults while expl
     assert.equal(chosen.smoothCaret, smoothCaret);
     assert.equal(chosen.holidaySnow, !smoothCaret);
   }
+});
+
+test('hero snow alignment measures outer grey tray offsets, reacts to resize/phase changes, and cleans up', () => {
+  const source = readText('client.js');
+  const start = source.indexOf('    /** Measure hero outer tray offsets');
+  const end = source.indexOf('    /** Share the conversation motion lifecycle', start);
+  assert.ok(start > 0 && end > start);
+  const { computeHeroSnowMetrics, installHeroSnowAlignment } = vm.runInNewContext(
+    `${source.slice(start, end)}\n({ computeHeroSnowMetrics, installHeroSnowAlignment })`,
+    { Math, Number, Array },
+  );
+
+  // Exact hero outer tray alignment: card is 5px inset horizontally, 36px below outer tray top.
+  assert.deepEqual(
+    { ...computeHeroSnowMetrics(
+      { left: 295, right: 1065, top: 536, width: 770, height: 82 },
+      { left: 290, right: 1070, top: 500, width: 780, height: 34 },
+      770, 82,
+    ) },
+    { bottom: 36, left: -1, right: -1 },
+  );
+  // Scales back to local CSS px under zoom/transform and rejects invalid geometry.
+  assert.deepEqual(
+    { ...computeHeroSnowMetrics(
+      { left: 300, right: 1070, top: 580, width: 1540, height: 164 },
+      { left: 290, right: 1080, top: 500, width: 1560, height: 76 },
+      770, 82,
+    ) },
+    { bottom: 40, left: -1, right: -1 },
+  );
+  assert.equal(computeHeroSnowMetrics({ left: 0, right: 100, top: 100, width: 100, height: 80 }, { left: 0, right: 100, top: 120, width: 100, height: 30 }, 100, 80), null);
+
+  const nodeAttrs = new Map();
+  const nodeStyles = new Map();
+  let phase = 'hero';
+  let agComposer = '1';
+  let rowRect = { left: 290, right: 1070, top: 500, width: 780, height: 34 };
+  let cardRect = { left: 295, right: 1065, top: 536, width: 770, height: 82 };
+  const resizeCallbacks = [];
+  const mutationCallbacks = [];
+  let resizeDisconnected = 0;
+  let mutationDisconnected = 0;
+  let windowResizeRemoved = false;
+  let fontsRemoved = false;
+
+  const row = { className: 'x_heroWorkspaceRow', getBoundingClientRect: () => rowRect };
+  const hero = { className: 'x_composerStack x_composerHero', children: [row] };
+  row.parentElement = hero;
+  const card = { offsetWidth: 770, offsetHeight: 82, getBoundingClientRect: () => cardRect };
+  const content = {
+    getAttribute(name) {
+      if (name === 'data-conversation-variant') return 'main';
+      if (name === 'data-content-phase') return phase;
+      return null;
+    },
+  };
+  const view = {
+    ResizeObserver: class {
+      constructor(cb) { this.cb = cb; resizeCallbacks.push(cb); }
+      observe() {}
+      disconnect() { resizeDisconnected += 1; }
+    },
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; mutationCallbacks.push(cb); }
+      observe() {}
+      disconnect() { mutationDisconnected += 1; }
+    },
+    addEventListener() {},
+    removeEventListener() { windowResizeRemoved = true; },
+  };
+  const doc = {
+    defaultView: view,
+    documentElement: { getAttribute: (name) => (name === 'data-ag-composer' ? agComposer : null) },
+    fonts: { addEventListener() {}, removeEventListener() { fontsRemoved = true; } },
+  };
+  const node = {
+    ownerDocument: doc,
+    closest(sel) {
+      if (sel === '[data-composer-card]') return card;
+      if (sel === '[data-conversation-content]') return content;
+      if (sel.includes('_composerHero')) return phase === 'hero' ? hero : null;
+      if (sel.includes('_composerStack')) return hero;
+      return null;
+    },
+    setAttribute(k, v) { nodeAttrs.set(k, String(v)); },
+    removeAttribute(k) { nodeAttrs.delete(k); },
+    style: {
+      setProperty(k, v) { nodeStyles.set(k, String(v)); },
+      removeProperty(k) { nodeStyles.delete(k); },
+    },
+  };
+
+  const cleanup = installHeroSnowAlignment(node);
+  assert.equal(nodeAttrs.get('data-ag-snow-hero'), '1');
+  assert.equal(nodeStyles.get('--ag-snow-bottom'), '36px');
+  assert.equal(nodeStyles.get('--ag-snow-left'), '-1px');
+  assert.equal(nodeStyles.get('--ag-snow-right'), '-1px');
+
+  // Wrapped workspace row grows taller -> ResizeObserver updates bottom lift immediately.
+  rowRect = { left: 290, right: 1070, top: 470, width: 780, height: 64 };
+  resizeCallbacks.at(-1)();
+  assert.equal(nodeStyles.get('--ag-snow-bottom'), '66px');
+
+  // Disabling antigravity composer hides hero snow alignment cleanly.
+  agComposer = '0';
+  mutationCallbacks.at(-1)();
+  assert.equal(nodeAttrs.has('data-ag-snow-hero'), false);
+  assert.equal(nodeStyles.size, 0);
+
+  // Re-enabling restores hero alignment, then transitioning hero -> active clears inline hero offsets.
+  agComposer = '1';
+  mutationCallbacks.at(-1)();
+  assert.equal(nodeAttrs.get('data-ag-snow-hero'), '1');
+  assert.equal(nodeStyles.get('--ag-snow-bottom'), '66px');
+
+  phase = 'active';
+  mutationCallbacks.at(-1)();
+  assert.equal(nodeAttrs.has('data-ag-snow-hero'), false);
+  assert.equal(nodeStyles.size, 0);
+
+  cleanup();
+  assert.ok(resizeDisconnected >= 2);
+  assert.equal(mutationDisconnected, 1);
+  assert.equal(windowResizeRemoved, true);
+  assert.equal(fontsRemoved, true);
 });

@@ -53,7 +53,7 @@
   </tr>
 </table>
 
-为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.1.0`，需 DSH `^0.3.0-rc.1`），完整适配浅色与深色模式。
+为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.1.1`，需 DSH `^0.4.0-rc.1`），完整适配浅色与深色模式。
 
 本插件以零外部运行时依赖、纯 ESM 方式接入 DSH 的官方 `--dsw-*` Token 层、客户端 UI 槽位与宿主 Web 资源路由，在保持 DSH 原生交互与无障碍能力不变的前提下，重塑窗口外壳、顶栏会话标题、侧栏宽度记忆、底部嵌套输入框、34 组模型厂商矢量图标、离线字体与 Markdown 阅读排版，并在禁用或卸载时完整清理所有样式与运行时挂载。
 
@@ -158,7 +158,7 @@ dsh plugin add dsh-antigravity-theme
 或在 DSH 客户端左侧 **插件市场 → 主题** 分区搜索 `dsh-antigravity-theme` 一键安装并启用。
 
 > [!TIP]
-> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.1.0`。
+> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.1.1`。
 
 ### 方式二：通过源码目录安装
 
