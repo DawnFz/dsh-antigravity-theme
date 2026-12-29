@@ -2,6 +2,13 @@
 
 All notable changes to `dsh-antigravity-theme` are documented in this file.
 
+## [1.1.2] - 2026-12-29
+
+### Fixed
+
+- **右侧栏页签防裁字与自适应宽限**：为右侧栏所有可关闭 DockKit 页签统一预留右侧 `×` 关闭槽位（`padding-inline-end: 28px`，悬停零位移），设置紧凑下限（`min-width: 36px`，总宽 `74px`，单字符标题不缩没且右侧无大块空白）与上限（`max-width: 170px`，总宽 `208px`，超长文件名不撑爆标签栏）；清除宿主对未溢出标题的无条件渐隐遮罩，改为仅在标题真实溢出时于 `×` 左侧平滑渐隐 `16px`（豁免终端双击重命名输入框），并自动归零 `dsh-antigravity-preset` 中 `Swarm` 页签的重复右侧留白。
+- **激活页签四角毛刺与边缘断线**：将右侧栏激活页签的 `1px` 描边由外扩阴影改为 `inset 0 0 0 1px` 内描边，避免被页签滚动容器的 `overflow` 裁剪掉四条直边而只留四角灰弧，使浅色与深色模式下的四边和圆角连续平滑闭合。
+
 ## [1.1.1] - 2026-12-27
 
 ### Changed

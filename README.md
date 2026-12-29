@@ -53,7 +53,7 @@
   </tr>
 </table>
 
-为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.1.1`，需 DSH `^0.4.0-rc.1`），完整适配浅色与深色模式。
+为 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 打造的 **Google Antigravity 风格界面主题插件**（当前版本 `v1.1.2`，需 DSH `^0.4.0-rc.1`），完整适配浅色与深色模式。
 
 本插件以零外部运行时依赖、纯 ESM 方式接入 DSH 的官方 `--dsw-*` Token 层、客户端 UI 槽位与宿主 Web 资源路由，在保持 DSH 原生交互与无障碍能力不变的前提下，重塑窗口外壳、顶栏会话标题、侧栏宽度记忆、底部嵌套输入框、34 组模型厂商矢量图标、离线字体与 Markdown 阅读排版，并在禁用或卸载时完整清理所有样式与运行时挂载。
 
@@ -158,7 +158,7 @@ dsh plugin add dsh-antigravity-theme
 或在 DSH 客户端左侧 **插件市场 → 主题** 分区搜索 `dsh-antigravity-theme` 一键安装并启用。
 
 > [!TIP]
-> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.1.1`。
+> 新版本刚发布到 npm 24 小时内，如需立即拉取指定版本可执行 `dsh plugin add dsh-antigravity-theme@1.1.2`。
 
 ### 方式二：通过源码目录安装
 
@@ -185,8 +185,8 @@ dsh-antigravity-theme/
 ├── docs/                         # 插件详情页双色矢量预览 (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
 ├── assets/                       # 插件市场展示高清截图（仅源码仓）
 ├── screenshots.json              # 插件市场截图清单（仅源码仓）
-├── test/                         # 自动化契约与回归测试（仅源码仓，33 项）
-│   ├── theme-contract.test.mjs   # 清单、主题、槽位清理、消息入场、光标滑动和输入框飘雪测试（27 项）
+├── test/                         # 自动化契约与回归测试（仅源码仓，35 项）
+│   ├── theme-contract.test.mjs   # 清单、主题、右侧栏页签、槽位清理、消息入场、光标滑动和输入框飘雪测试（29 项）
 │   └── sidebar-width.test.mjs    # 250px 侧栏迁移、夹紧、折叠记忆、指针补偿与卸载测试（6 项）
 └── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
 ```
@@ -195,7 +195,7 @@ dsh-antigravity-theme/
 
 ## 开发与测试
 
-零构建工具链、零外部运行时依赖，直接通过 Node.js 原生测试运行器执行全部 **33 项自动化契约与回归测试**：
+零构建工具链、零外部运行时依赖，直接通过 Node.js 原生测试运行器执行全部 **35 项自动化契约与回归测试**：
 
 ```powershell
 # 1. JS 语法与 JSON 校验
@@ -203,7 +203,7 @@ node --check index.js
 node --check client.js
 node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
 
-# 2. 运行全部 33 项测试
+# 2. 运行全部 35 项测试
 npm test
 ```
 

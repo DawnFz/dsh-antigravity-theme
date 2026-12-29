@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     const CORE_RIGHTBAR_MAX_RATIO = 0.7;
     const CORE_RIGHTBAR_DEFAULT_RATIO = 0.45;
     const SIDEBAR_TIGHT_ATTR = 'data-ag-sidebar-tight';
+    const TAB_OVERFLOW_ATTR = 'data-ag-tab-overflow';
     const STYLE_ATTR = 'data-dsh-antigravity-theme';
     const MESSAGE_ARRIVAL_DURATION_MS = 320;
     const MESSAGE_RISE_PX = 24;
@@ -1906,9 +1907,41 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
   padding-bottom: 6px;
 }
 
+/* Paint the active tab's hairline inside its 28px border-box so .stripTabs'
+   overflow clipping never slices off straight edges and leaves corner crescents. */
 :root[data-ag-theme='1'] [data-dockkit-tab][aria-selected='true']:not([data-dockkit-tab-quiet]) {
   background: var(--ag-tab-active-bg);
-  box-shadow: 0 0 0 1px var(--ag-hairline);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2);
+}
+
+/* Reserve the trailing close-button slot on closable tabs so short and medium
+   titles never collide with the close control, hover never shifts widths,
+   single-character labels stay compact, and long filenames stay capped. */
+:root[data-ag-theme='1'] [data-dockkit-tab]:not([data-dockkit-tab-quiet]):has([data-dockkit-tab-close]) {
+  min-width: 36px;
+  max-width: 170px;
+  padding-inline-end: 28px;
+}
+
+/* Absorb duplicate trailing padding on custom titles that pad their label span
+   to dodge DockKit's overlaid close button when this theme is inactive. */
+:root[data-ag-theme='1'] [data-dockkit-tab]:not([data-dockkit-tab-quiet]):has([data-dockkit-tab-close]) [data-dockkit-tab-title] span[style*='padding-right: 30px'],
+:root[data-ag-theme='1'] [data-dockkit-tab]:not([data-dockkit-tab-quiet]):has([data-dockkit-tab-close]) [data-dockkit-tab-title] span[style*='padding-right:30px'] {
+  padding-right: 0 !important;
+}
+
+/* Remove DockKit's unconditional edge fade on non-overflowing titles; only fade
+   the trailing 16px when the title genuinely overflows its box. */
+:root[data-ag-theme='1'] [data-dockkit-strip] [data-dockkit-tab] [data-dockkit-tab-title],
+:root[data-ag-theme='1'] [data-dockkit-float-title] [data-dockkit-tab-title] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+:root[data-ag-theme='1'] [data-dockkit-strip] [data-dockkit-tab] [data-dockkit-tab-title][data-ag-tab-overflow='1'],
+:root[data-ag-theme='1'] [data-dockkit-float-title] [data-dockkit-tab-title][data-ag-tab-overflow='1'] {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
 }
 
 /* ── 9. Running Motion, Antigravity Markdown, Code Blocks & Model Icons ─── */
@@ -2684,6 +2717,141 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
         if (typeof unsubRootSlot === 'function') unsubRootSlot();
         teardownInstance();
       };
+    }
+
+    /**
+     * Track real horizontal overflow on DockKit tab titles (`scrollWidth > clientWidth`)
+     * without altering `pointer-events` or `overflow: hidden`, preserving inline rename
+     * inputs, tooltips, and wheel scrolling on `.stripTabs`.
+     */
+    function installDockkitTabOverflowSync(doc = typeof document !== 'undefined' ? document : null) {
+      if (!doc || typeof doc.querySelectorAll !== 'function') {
+        const noop = () => {};
+        noop.sync = () => {};
+        return noop;
+      }
+      const view = doc.defaultView ?? (typeof window !== 'undefined' ? window : null);
+      const observed = new Set();
+      let disposed = false;
+      let rafId = null;
+
+      const syncTitle = (el) => {
+        if (!el || typeof el.setAttribute !== 'function' || typeof el.removeAttribute !== 'function') return;
+        const hasInput = typeof el.querySelector === 'function' && Boolean(el.querySelector('input'));
+        const overflow = !hasInput && el.clientWidth > 0 && (el.scrollWidth - el.clientWidth > 1);
+        if (overflow) {
+          if (typeof el.getAttribute !== 'function' || el.getAttribute(TAB_OVERFLOW_ATTR) !== '1') {
+            el.setAttribute(TAB_OVERFLOW_ATTR, '1');
+          }
+        } else if (typeof el.hasAttribute !== 'function' || el.hasAttribute(TAB_OVERFLOW_ATTR)) {
+          el.removeAttribute(TAB_OVERFLOW_ATTR);
+        }
+      };
+
+      const RO = view?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
+      const resizeObserver = typeof RO === 'function'
+        ? new RO((entries) => {
+          if (disposed) return;
+          for (const entry of entries) syncTitle(entry.target);
+        })
+        : null;
+
+      const syncAll = () => {
+        if (disposed) return;
+        const nodes = Array.from(doc.querySelectorAll('[data-dockkit-tab-title]'));
+        const live = new Set(nodes);
+        for (const el of observed) {
+          if (!live.has(el)) {
+            resizeObserver?.unobserve?.(el);
+            observed.delete(el);
+          }
+        }
+        for (const el of nodes) {
+          if (!observed.has(el)) {
+            observed.add(el);
+            resizeObserver?.observe?.(el);
+          }
+          syncTitle(el);
+        }
+      };
+
+      const scheduleSync = () => {
+        if (disposed || rafId !== null) return;
+        if (typeof view?.requestAnimationFrame === 'function') {
+          rafId = view.requestAnimationFrame(() => {
+            rafId = null;
+            syncAll();
+          });
+        } else {
+          syncAll();
+        }
+      };
+
+      const isDockkitNode = (node) => {
+        if (!node || node.nodeType !== 1) return false;
+        if (typeof node.matches === 'function'
+          && node.matches('[data-dockkit-strip], [data-dockkit-float-grip], [data-dockkit-tab-title]')) {
+          return true;
+        }
+        return typeof node.querySelector === 'function' && Boolean(node.querySelector('[data-dockkit-tab-title]'));
+      };
+
+      let mutationObserver = null;
+      const MO = view?.MutationObserver ?? (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+      if (typeof MO === 'function' && doc.body) {
+        mutationObserver = new MO((records) => {
+          if (disposed) return;
+          for (const rec of records) {
+            const targetEl = rec.target?.nodeType === 1 ? rec.target : rec.target?.parentElement;
+            if (targetEl?.closest?.('[data-dockkit-strip], [data-dockkit-float-grip]')) {
+              scheduleSync();
+              return;
+            }
+            if (rec.type !== 'childList' || targetEl?.closest?.('[data-chat-flow]')) continue;
+            for (const node of rec.addedNodes ?? []) {
+              if (isDockkitNode(node)) {
+                scheduleSync();
+                return;
+              }
+            }
+            for (const node of rec.removedNodes ?? []) {
+              if (isDockkitNode(node)) {
+                scheduleSync();
+                return;
+              }
+            }
+          }
+        });
+        mutationObserver.observe(doc.body, { childList: true, subtree: true, characterData: true });
+      }
+
+      const onFontsDone = () => { scheduleSync(); };
+      doc.fonts?.addEventListener?.('loadingdone', onFontsDone);
+      if (doc.fonts?.ready && typeof doc.fonts.ready.then === 'function') {
+        doc.fonts.ready.then(() => { if (!disposed) scheduleSync(); }).catch(() => {});
+      }
+
+      syncAll();
+
+      const dispose = () => {
+        disposed = true;
+        if (rafId !== null && typeof view?.cancelAnimationFrame === 'function') {
+          view.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        mutationObserver?.disconnect?.();
+        resizeObserver?.disconnect?.();
+        doc.fonts?.removeEventListener?.('loadingdone', onFontsDone);
+        for (const el of observed) {
+          if (typeof el.removeAttribute === 'function') el.removeAttribute(TAB_OVERFLOW_ATTR);
+        }
+        observed.clear();
+        for (const el of doc.querySelectorAll(`[data-dockkit-tab-title][${TAB_OVERFLOW_ATTR}]`)) {
+          if (typeof el.removeAttribute === 'function') el.removeAttribute(TAB_OVERFLOW_ATTR);
+        }
+      };
+      dispose.sync = scheduleSync;
+      return dispose;
     }
 
     /**
@@ -4359,11 +4527,14 @@ ${MAIN_COMPOSER_BAR} > [data-composer-dock] {
             styleEl.textContent = `${buildFontFaceCss()}\n${THEME_CSS}`;
             document.head.append(styleEl);
           }
+          const disposeTabOverflow = installDockkitTabOverflowSync();
           const unsubPrefs = controller.subscribe((next) => {
             applyRootAttributes(next);
+            disposeTabOverflow.sync?.();
           });
           return () => {
             unsubPrefs();
+            disposeTabOverflow();
             if (styleEl && styleEl.parentNode) styleEl.remove();
             clearRootAttributes();
           };

@@ -515,6 +515,16 @@ test('client.js registers valid light/dark tokens, scoped CSS, brand slots, sett
   assert.match(cssText, /\[data-chat-flow\] \.md-code-block/, 'code block styling must target .md-code-block');
   assert.match(cssText, /\[data-turn-process\]/, 'turn process hairline must target [data-turn-process]');
   assert.match(cssText, /:not\(\[data-dockkit-tab-quiet\]\)/, 'quiet single dockkit tab must not be boxed');
+  assert.match(cssNoComments, /\[data-dockkit-tab\]\[aria-selected='true'\]:not\(\[data-dockkit-tab-quiet\]\)\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--dsw-alias-border-l2\);/,
+    'active dockkit tab must use an inset 1px hairline so .stripTabs overflow clipping never leaves corner crescents');
+  assert.match(cssNoComments, /\[data-dockkit-tab\]:not\(\[data-dockkit-tab-quiet\]\):has\(\[data-dockkit-tab-close\]\)\s*\{[^}]*min-width:\s*36px;[^}]*max-width:\s*170px;[^}]*padding-inline-end:\s*28px;/,
+    'closable dockkit tabs must reserve close-button room while keeping compact min-width and capped max-width');
+  assert.match(cssNoComments, /\[data-dockkit-tab-title\] span\[style\*='padding-right: 30px'\][\s\S]*?padding-right:\s*0 !important;/,
+    'closable dockkit tabs must absorb duplicate 30px inline title padding from preset custom tabs');
+  assert.match(cssNoComments, /\[data-dockkit-strip\] \[data-dockkit-tab\] \[data-dockkit-tab-title\][\s\S]*?mask-image:\s*none;/,
+    'non-overflowing dockkit tab titles must clear the unconditional edge fade');
+  assert.match(cssNoComments, /\[data-dockkit-tab-title\]\[data-ag-tab-overflow='1'\][\s\S]*?mask-image:\s*linear-gradient\(to right, black calc\(100% - 16px\), transparent\);/,
+    'overflowing dockkit tab titles must fade cleanly over their trailing 16px');
   assert.match(cssText, /\[data-menu-backing\]/, 'macOS menu backing must share 14px radius');
   assert.match(cssText, /\.ag-theme-switch:focus-visible/, 'Settings switch must define visible keyboard focus outline');
   assert.match(cssText, /button\[data-index\]\[class\*='_mark'\]:focus-visible::before/, 'dot rail must preserve keyboard focus accent');
@@ -1550,4 +1560,132 @@ test('hero snow alignment measures outer grey tray offsets, reacts to resize/pha
   assert.equal(mutationDisconnected, 1);
   assert.equal(windowResizeRemoved, true);
   assert.equal(fontsRemoved, true);
+});
+
+test('dockkit tab overflow sync marks only genuinely overflowing titles, ignores chat stream noise, and cleans up', () => {
+  const source = readText('client.js');
+  const start = source.indexOf('    /**\r\n     * Track real horizontal overflow on DockKit tab titles');
+  const altStart = start >= 0 ? start : source.indexOf('    /**\n     * Track real horizontal overflow on DockKit tab titles');
+  const end = source.indexOf('    /**\r\n     * Resolve self-hosted SIL OFL font URLs', altStart);
+  const altEnd = end >= 0 ? end : source.indexOf('    /**\n     * Resolve self-hosted SIL OFL font URLs', altStart);
+  assert.ok(altStart > 0 && altEnd > altStart, 'expected installDockkitTabOverflowSync helper in client.js');
+  const installDockkitTabOverflowSync = vm.runInNewContext(
+    `const TAB_OVERFLOW_ATTR = 'data-ag-tab-overflow';\n${source.slice(altStart, altEnd)}\ninstallDockkitTabOverflowSync`,
+    { Set, Array },
+  );
+
+  function makeTitle({ clientWidth, scrollWidth, hasInput = false }) {
+    const attrs = new Map();
+    return {
+      nodeType: 1,
+      clientWidth,
+      scrollWidth,
+      hasInput,
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      removeAttribute(k) { attrs.delete(k); },
+      querySelector(sel) { return sel === 'input' && this.hasInput ? {} : null; },
+      matches(sel) { return sel.includes('[data-dockkit-tab-title]'); },
+      closest(sel) { return sel.includes('[data-dockkit-strip]') ? {} : null; },
+    };
+  }
+
+  const shortTab = makeTitle({ clientWidth: 73, scrollWidth: 73 });
+  const subpixelTab = makeTitle({ clientWidth: 145, scrollWidth: 146 });
+  const longTab = makeTitle({ clientWidth: 170, scrollWidth: 240 });
+  const hiddenTab = makeTitle({ clientWidth: 0, scrollWidth: 0 });
+  const renameTab = makeTitle({ clientWidth: 120, scrollWidth: 200, hasInput: true });
+  const titles = [shortTab, subpixelTab, longTab, hiddenTab, renameTab];
+
+  let resizeCb = null;
+  let mutationCb = null;
+  let resizeDisconnected = 0;
+  let mutationDisconnected = 0;
+  const observed = new Set();
+  const rafQueue = new Map();
+  let nextRaf = 1;
+  let cancelledRaf = 0;
+  let fontListener = null;
+  let fontListenerRemoved = false;
+
+  const view = {
+    ResizeObserver: class {
+      constructor(cb) { resizeCb = cb; }
+      observe(el) { observed.add(el); }
+      unobserve(el) { observed.delete(el); }
+      disconnect() { resizeDisconnected += 1; observed.clear(); }
+    },
+    MutationObserver: class {
+      constructor(cb) { mutationCb = cb; }
+      observe() {}
+      disconnect() { mutationDisconnected += 1; }
+    },
+    requestAnimationFrame(fn) {
+      const id = nextRaf++;
+      rafQueue.set(id, fn);
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      if (rafQueue.delete(id)) cancelledRaf += 1;
+    },
+  };
+
+  const doc = {
+    defaultView: view,
+    body: { nodeType: 1 },
+    fonts: {
+      addEventListener(type, fn) { if (type === 'loadingdone') fontListener = fn; },
+      removeEventListener(type, fn) { if (type === 'loadingdone' && fn === fontListener) fontListenerRemoved = true; },
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-dockkit-tab-title]') return titles;
+      if (sel === '[data-dockkit-tab-title][data-ag-tab-overflow]') {
+        return titles.filter(el => el.hasAttribute('data-ag-tab-overflow'));
+      }
+      return [];
+    },
+  };
+
+  const dispose = installDockkitTabOverflowSync(doc);
+
+  // Initial pass: only longTab overflows (> 1px tolerance and no active rename input).
+  assert.equal(shortTab.getAttribute('data-ag-tab-overflow'), null);
+  assert.equal(subpixelTab.getAttribute('data-ag-tab-overflow'), null);
+  assert.equal(longTab.getAttribute('data-ag-tab-overflow'), '1');
+  assert.equal(hiddenTab.getAttribute('data-ag-tab-overflow'), null);
+  assert.equal(renameTab.getAttribute('data-ag-tab-overflow'), null);
+  assert.equal(observed.size, 5);
+
+  // Hidden session tab becomes visible and overflows -> ResizeObserver marks it.
+  hiddenTab.clientWidth = 170;
+  hiddenTab.scrollWidth = 220;
+  resizeCb([{ target: hiddenTab }]);
+  assert.equal(hiddenTab.getAttribute('data-ag-tab-overflow'), '1');
+
+  // Chat streaming mutations inside [data-chat-flow] must not schedule any tab sync.
+  const chatNode = { nodeType: 1, closest(sel) { return sel.includes('[data-chat-flow]') ? {} : null; } };
+  mutationCb([{ type: 'childList', target: chatNode, addedNodes: [{ nodeType: 1 }], removedNodes: [] }]);
+  assert.equal(rafQueue.size, 0);
+
+  // Exiting terminal rename inside [data-dockkit-strip] schedules a rAF sync and enables overflow fade.
+  renameTab.hasInput = false;
+  mutationCb([{ type: 'childList', target: renameTab, addedNodes: [], removedNodes: [] }]);
+  assert.equal(rafQueue.size, 1);
+  const [rafId, rafFn] = Array.from(rafQueue.entries())[0];
+  rafQueue.delete(rafId);
+  rafFn();
+  assert.equal(renameTab.getAttribute('data-ag-tab-overflow'), '1');
+
+  // Pending rAF + all attributes + observers + font listener clean up cleanly on dispose.
+  dispose.sync();
+  assert.equal(rafQueue.size, 1);
+  dispose();
+  assert.equal(cancelledRaf, 1);
+  assert.equal(resizeDisconnected, 1);
+  assert.equal(mutationDisconnected, 1);
+  assert.equal(fontListenerRemoved, true);
+  for (const el of titles) {
+    assert.equal(el.hasAttribute('data-ag-tab-overflow'), false);
+  }
 });

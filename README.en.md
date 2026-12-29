@@ -53,7 +53,7 @@
   </tr>
 </table>
 
-**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.1.1`, requires DSH `^0.4.0-rc.1`), crafted for both **Light** and **Dark** modes.
+**Google Antigravity inspired UI theme plugin** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) (`v1.1.2`, requires DSH `^0.4.0-rc.1`), crafted for both **Light** and **Dark** modes.
 
 Built with zero runtime dependencies and pure ESM, this plugin integrates with DSH's `--dsw-*` token runtime, official client UI slots, and host `WebResourceRoute` carrier to bring Antigravity's desktop chrome, top titlebar header, 250px sidebar width memory, nested composer, 34 model vendor SVG marks, offline SIL OFL fonts, and Markdown reading typography to DSH — tearing down cleanly with zero residue when disabled or uninstalled.
 
@@ -158,7 +158,7 @@ dsh plugin add dsh-antigravity-theme
 Or search `dsh-antigravity-theme` under the **Themes** tab in DSH Plugin Market and install with one click.
 
 > [!TIP]
-> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.1.1`.
+> To install a release published within the last 24 hours immediately, specify the version explicitly: `dsh plugin add dsh-antigravity-theme@1.1.2`.
 
 ### Option 2: Install from Source Directory
 
@@ -185,8 +185,8 @@ dsh-antigravity-theme/
 ├── docs/                         # Dual-mode vector detail preview (`DETAIL.md`, `DETAIL.zh.md`, `preview.svg`)
 ├── assets/                       # Storefront preview screenshots (GitHub repo only)
 ├── screenshots.json              # Storefront screenshot manifest (GitHub repo only)
-├── test/                         # Automated contract & regression tests (GitHub repo only, 33 tests)
-│   ├── theme-contract.test.mjs   # Manifest, theme, slot cleanup, message arrival, caret motion and composer snow (27 tests)
+├── test/                         # Automated contract & regression tests (GitHub repo only, 35 tests)
+│   ├── theme-contract.test.mjs   # Manifest, theme, DockKit tabs, slot cleanup, message arrival, caret motion and composer snow (29 tests)
 │   └── sidebar-width.test.mjs    # 250px migration, clamping, memory, drag offset & teardown checks (6 tests)
 └── README.md / README.en.md / CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
 ```
@@ -195,7 +195,7 @@ dsh-antigravity-theme/
 
 ## Testing
 
-Zero build step and zero runtime dependencies — run all **33 automated contract and regression tests** directly with Node.js:
+Zero build step and zero runtime dependencies — run all **35 automated contract and regression tests** directly with Node.js:
 
 ```powershell
 # 1. JS syntax & JSON validation
@@ -203,7 +203,7 @@ node --check index.js
 node --check client.js
 node -e "for (const f of ['package.json','locale/en.json','locale/zh.json','screenshots.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')"
 
-# 2. Run all 33 tests
+# 2. Run all 35 tests
 npm test
 ```
 
